@@ -93,7 +93,15 @@ def build_world(num_vms: int = 240, num_clusters: int = 3, seed: int = 42) -> di
         for sname, vlan, cidr in (("mgmt", 0, f"10.{10 + ci}.1.0"), ("prod-web", 110, f"10.{10 + ci}.110.0"),
                                   ("prod-db", 120, f"10.{10 + ci}.120.0"), ("dev", 300, f"10.{10 + ci}.30.0")):
             subnets.append({"uuid": _u(rnd), "name": f"{sname}", "vlan": vlan, "cluster": cu, "cluster_name": c["name"],
-                            "vs": vs["uuid"], "cidr": cidr, "ipam": sname != "mgmt", "gw": cidr[:-1] + "1"})
+                            "vs": vs["uuid"], "cidr": cidr, "ipam": sname != "mgmt", "gw": cidr[:-1] + "1",
+                            "type": "VLAN", "advanced": False})
+        if ci == 0:  # Flow Virtual Networking: an advanced VLAN subnet and an overlay subnet in a VPC
+            subnets.append({"uuid": _u(rnd), "name": "fvn-external", "vlan": 500, "cluster": cu, "cluster_name": c["name"],
+                            "vs": vs["uuid"], "cidr": "10.50.0.0", "ipam": True, "gw": "10.50.0.1",
+                            "type": "VLAN", "advanced": True})
+            subnets.append({"uuid": _u(rnd), "name": "vpc-tenant-a-app", "vlan": 7012345, "cluster": "", "cluster_name": "",
+                            "vs": "", "cidr": "192.168.10.0", "ipam": True, "gw": "192.168.10.1",
+                            "type": "OVERLAY", "advanced": True, "vpc": _u(rnd)})
 
     cats = []
     for k, vals in (("Environment", ["Production", "Dev", "Testing"]), ("AppTier", ["Web", "App", "DB"]),
@@ -179,8 +187,25 @@ def build_world(num_vms: int = 240, num_clusters: int = 3, seed: int = 42) -> di
                 rps.append({"uuid": _u(rnd), "name": f"{v['name']}-rp-{k}", "vm": v["uuid"],
                             "created": now - dt.timedelta(days=age, hours=rnd.randint(0, 23)),
                             "expires": now + dt.timedelta(days=7), "type": rnd.choice(["CRASH_CONSISTENT", "APPLICATION_CONSISTENT"])})
+    pds, pd_snaps = [], []
+    if len(clusters) > 1:
+        legacy = [v for v in vms if v["cluster"] == clusters[1]["uuid"] and not v["policy"]][:10]
+        for pi, members in enumerate((legacy[:6], legacy[6:10])):
+            if not members:
+                continue
+            pd = {"name": ["pd-legacy-apps", "pd-sql-dr"][pi], "cluster": clusters[1]["uuid"], "vms": members,
+                  "remote": ["NTNX-PROD-TLV"], "exclusive": 0}
+            for k in range(4):
+                age = [0, 1, 9, 40][k]
+                excl = int(rnd.uniform(0.5, 60) * GiB)
+                pd["exclusive"] += excl
+                pd_snaps.append({"id": 9000 + pi * 10 + k, "uuid": _u(rnd), "pd": pd["name"], "cluster": pd["cluster"],
+                                 "vms": members, "created": now - dt.timedelta(days=age, hours=2),
+                                 "expires": now + dt.timedelta(days=30 - age), "exclusive": excl,
+                                 "size": excl + int(rnd.uniform(5, 50) * GiB), "app": pi == 1})
+            pds.append(pd)
     w.update(clusters=clusters, hosts=hosts, ctrs=ctrs, subnets=subnets, vswitches=vswitches, hnics=hnics,
-             cats=cats, images=images, policies=policies, vms=vms, vgs=vgs, rps=rps)
+             cats=cats, images=images, policies=policies, vms=vms, vgs=vgs, rps=rps, pds=pds, pd_snaps=pd_snaps)
     return w
 
 
@@ -272,7 +297,9 @@ def v4_routes(w) -> dict:
              "cacheDeduplication": "OFF", "onDiskDedup": s["dedup"], "erasureCode": s["ec"], "isEncrypted": False,
              "maxCapacityBytes": s["cap"]} for s in w["ctrs"]],
         "/api/networking/v4.0/config/subnets": [
-            {"extId": s["uuid"], "name": s["name"], "subnetType": "VLAN", "networkId": s["vlan"],
+            {"extId": s["uuid"], "name": s["name"], "networkId": s["vlan"],
+             "subnetType": s["type"], "isAdvancedNetworking": s["advanced"],
+             **({"vpcReference": s["vpc"]} if s.get("vpc") else {}),
              "clusterReference": s["cluster"], "clusterName": s["cluster_name"], "virtualSwitchReference": s["vs"],
              "ipConfig": [{"ipv4": {"ipSubnet": {"ip": {"value": s["cidr"]}, "prefixLength": 24},
                                     "defaultGatewayIp": {"value": s["gw"]},
@@ -300,9 +327,13 @@ def v4_routes(w) -> dict:
              "usageType": "USER"} for g in w["vgs"]],
         "/api/dataprotection/v4.0/config/recovery-points": [
             {"extId": r["uuid"], "name": r["name"], "creationTime": _iso(r["created"]), "expirationTime": _iso(r["expires"]),
-             "status": "COMPLETE", "recoveryPointType": r["type"], "vmRecoveryPoints": [{"vmExtId": r["vm"]}]}
+             "status": "COMPLETE", "recoveryPointType": r["type"]}   # no vmRecoveryPoints in list (seen on real PCs)
             for r in w["rps"]],
     }
+    r["/api/networking/v4.0/config/vpcs"] = [{"extId": s["vpc"], "name": "tenant-a"} for s in w["subnets"] if s.get("vpc")]
+    for rp in w["rps"]:
+        r[f"/api/dataprotection/v4.0/config/recovery-points/{rp['uuid']}"] = {
+            "extId": rp["uuid"], "name": rp["name"], "vmRecoveryPoints": [{"vmExtId": rp["vm"]}]}
     for g in w["vgs"]:
         r[f"/api/volumes/v4.0/config/volume-groups/{g['uuid']}/disks"] = [{"diskSizeBytes": s} for s in g["disks"]]
         r[f"/api/volumes/v4.0/config/volume-groups/{g['uuid']}/vm-attachments"] = [{"extId": a} for a in g["att"]]
@@ -342,7 +373,8 @@ def v3_entities(kind: str, w) -> list[dict]:
                                "host_type": "HYPER_CONVERGED", "maintenance_state": h["maint"]}}} for h in w["hosts"]]
     if kind == "subnet":
         return [{"metadata": {"uuid": s["uuid"]}, "spec": {"name": s["name"], "cluster_reference": {"uuid": s["cluster"], "name": s["cluster_name"]},
-                 "resources": {"subnet_type": "VLAN", "vlan_id": s["vlan"], "virtual_switch_name": "vs0",
+                 "resources": {"subnet_type": s["type"], "vlan_id": s["vlan"], "virtual_switch_name": "vs0",
+                               **({"vpc_reference": {"uuid": s["vpc"]}} if s.get("vpc") else {}),
                                "ip_config": {"subnet_ip": s["cidr"], "prefix_length": 24, "default_gateway_ip": s["gw"]} if s["ipam"] else {}}}}
                 for s in w["subnets"]]
     if kind == "image":
@@ -360,7 +392,8 @@ def v3_entities(kind: str, w) -> list[dict]:
                                "attachment_list": [{"vm_reference": {"uuid": a}} for a in g["att"]]}}} for g in w["vgs"]]
     if kind == "vm_recovery_point":
         return [{"metadata": {"uuid": r["uuid"]}, "status": {"name": r["name"], "state": "COMPLETE", "resources": {
-            "parent_vm_reference": {"uuid": r["vm"]}, "creation_time": _iso(r["created"]),
+            "parent_vm_reference": {"uuid": r["vm"], "name": next(v["name"] for v in w["vms"] if v["uuid"] == r["vm"])},
+            "creation_time": _iso(r["created"]),
             "expiration_time": _iso(r["expires"]), "recovery_point_type": r["type"]}}} for r in w["rps"]]
     if kind == "vm":
         catmap = {c["uuid"]: c for c in w["cats"]}
@@ -440,8 +473,8 @@ def groups_response(body: dict, w) -> dict:
 
 
 # ============================================================ v2 renderers
-def v2_routes(w) -> dict:
-    c = w["clusters"][0]
+def v2_routes(w, ci: int = 0) -> dict:
+    c = w["clusters"][ci]
     hosts = [h for h in w["hosts"] if h["cluster"] == c["uuid"]]
     vms = [v for v in w["vms"] if v["cluster"] == c["uuid"]]
     ctrs = [s for s in w["ctrs"] if s["cluster"] == c["uuid"]]
@@ -492,7 +525,20 @@ def v2_routes(w) -> dict:
                            "disk_list": [{"vmdisk_size_bytes": s} for s in g["disks"]],
                            "attachment_list": [{"vm_uuid": a} for a in g["att"]]} for g in w["vgs"]],
         "snapshots": [{"uuid": r["uuid"], "snapshot_name": r["name"], "vm_uuid": r["vm"], "created_time": _usecs(r["created"])}
-                      for r in w["rps"]],
+                      for r in w["rps"] if any(v["uuid"] == r["vm"] for v in vms)],
+        "protection_domains": [{"name": p["name"], "active": True, "metro_avail": None,
+                                "vms": [{"vm_id": v["uuid"], "vm_name": v["name"]} for v in p["vms"]],
+                                "remote_site_names": p["remote"], "cron_schedules": [{"type": "DAILY"}],
+                                "usage_stats": {"dr.exclusive_snapshot_usage_bytes": str(p["exclusive"])}}
+                               for p in w["pds"] if p["cluster"] == c["uuid"]],
+        "protection_domains/dr_snapshots": [
+            {"snapshot_id": s["id"], "snapshot_uuid": s["uuid"], "protection_domain_name": s["pd"], "state": "AVAILABLE",
+             "snapshot_create_time_usecs": _usecs(s["created"]), "snapshot_expiry_time_usecs": _usecs(s["expires"]),
+             "exclusive_usage_in_bytes": s["exclusive"], "size_in_bytes": s["size"], "located_remote_site_name": None,
+             "vms": [{"vm_id": v["uuid"], "vm_name": v["name"], "app_consistent_snapshots": s["app"]} for v in s["vms"]]}
+            for s in w["pd_snaps"] if s["cluster"] == c["uuid"]],
+        "virtual_disks": [{"uuid": d["uuid"], "attached_vm_uuid": v["uuid"], "storage_container_uuid": d["ctr"],
+                           "disk_capacity_in_bytes": d["size"]} for v in vms for d in v["disks"]],
         "v1vms": [{"uuid": v["uuid"], "stats": {"hypervisor_cpu_usage_ppm": str(v["cpu_ppm"]), "memory_usage_ppm": str(v["mem_ppm"]),
                                                 "controller_user_bytes": str(v["used"]), "controller_num_iops": str(v["iops"])},
                    "nutanixGuestTools": ({"enabled": True, "installedVersion": v["ngt"]["version"], "availableVersion": "4.2",
@@ -509,7 +555,11 @@ def v2_routes(w) -> dict:
 def make_handler(api: str, w: dict):
     v4 = v4_routes(w) if api == "v4" else {}
     v2 = v2_routes(w) if api == "v2" else {}
+    # Prism Central forwards PrismGateway calls to a cluster when ?proxyClusterUuid=<cluster> is given
+    pe_by_cluster = {c["uuid"]: v2_routes(w, i) for i, c in enumerate(w["clusters"])} if api in ("v4", "v3") else {}
     v3_kinds = {"cluster", "host", "subnet", "image", "protection_rule", "volume_group", "vm_recovery_point", "vm"}
+
+    v2_default = v2
 
     class H(BaseHTTPRequestHandler):
         server_version = "MockPrism/1.0"
@@ -543,12 +593,15 @@ def make_handler(api: str, w: dict):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             path = u.path.rstrip("/")
+            if path in v4 and isinstance(v4[path], dict):  # single-object GET
+                return self._send(200, {"data": v4[path]})
             if path in v4:
                 items = v4[path]
                 page, limit = int(q.get("$page", 0)), int(q.get("$limit", 50))
                 return self._send(200, {"data": items[page * limit:(page + 1) * limit],
                                         "metadata": {"totalAvailableResults": len(items)}})
-            if api == "v2" and path.startswith("/PrismGateway/services/rest/"):
+            if path.startswith("/PrismGateway/services/rest/") and (api == "v2" or q.get("proxyClusterUuid") in pe_by_cluster):
+                v2 = pe_by_cluster.get(q.get("proxyClusterUuid")) or v2_default
                 tail = path.split("/rest/", 1)[1]
                 if tail == "v2.0/cluster":
                     return self._send(200, v2["cluster"])

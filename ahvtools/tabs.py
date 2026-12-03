@@ -33,18 +33,18 @@ TAB_DESCRIPTIONS = {
     "vNetwork": "One row per vNIC: subnet, VLAN, MAC, IPs (RVTools vNetwork)",
     "vCD": "CD-ROM devices and mounted ISOs (RVTools vCD)",
     "vGPU": "GPUs assigned to VMs (passthrough / vGPU)",
-    "vSnapshot": "Recovery points / VM snapshots with age (RVTools vSnapshot)",
+    "vSnapshot": "EC recovery points, PD snapshots and VM snapshots: owning VM, age, reclaimable space (RVTools vSnapshot)",
     "vNGT": "Nutanix Guest Tools status per VM (RVTools vTools)",
     "vCategory": "Category (tag) assignments per VM",
     "vCluster": "Cluster capacity, allocation ratios, versions (RVTools vCluster)",
     "vHost": "AHV hosts: hardware, versions, load, VM density (RVTools vHost)",
     "vNIC": "Physical host NICs (RVTools vNIC)",
     "vSwitch": "AHV virtual switches / bonds (RVTools vSwitch / dvSwitch)",
-    "vSubnet": "Subnets / VLANs (RVTools vPort / dvPort)",
+    "vSubnet": "Subnets: basic vs. advanced (Flow Virtual Networking), VLAN/VNI, IPAM (RVTools vPort / dvPort)",
     "vContainer": "Storage containers: capacity, usage, data efficiency (RVTools vDatastore)",
     "vVolumeGroup": "Volume groups and their attachments (RVTools vMultiPath / RDM)",
     "vImage": "Image service library (RVTools vFileInfo)",
-    "vProtection": "Protection policies (Leap / DR)",
+    "vProtection": "Protection policies (EC / Leap) and protection domains (PD) with snapshot space",
     "vHealth": "Health-check findings (RVTools vHealth)",
     "vSource": "Connection and collection details (RVTools vSource)",
 }
@@ -316,17 +316,24 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
     now = src.get("collected_at") or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     rps = sorted(inv["recovery_points"], key=lambda r: ((r["vm_name"] or "").lower(), r["created"] or dt.datetime.min))
     tabs["vSnapshot"] = _build("vSnapshot", [
-        ("VM", lambda r: r["vm_name"]),
-        ("Powerstate", lambda r: powerstate({"power_state": r["power_state"]})),
+        ("VM", lambda r: r["vm_name"] or (f"(VM {r['vm_uuid'][:8]}… not in inventory)" if r["vm_uuid"] else None)),
+        ("Powerstate", lambda r: powerstate({"power_state": r["power_state"]}) if r["power_state"] else None),
+        ("Snapshot type", lambda r: r.get("kind")),
         ("Name", lambda r: r["name"]),
+        ("Protection domain / policy", lambda r: r.get("group")),
         ("Date / time", lambda r: r["created"]),
         ("Age (days)", lambda r: (now - r["created"]).days if r["created"] else None),
         ("Expiration", lambda r: r["expires"]),
-        ("Type", lambda r: r["type"]),
+        ("Consistency", lambda r: r["type"]),
         ("Status", lambda r: r["status"]),
+        # space freed if only this snapshot is deleted (Nutanix "Reclaimable space"); per snapshot, so a
+        # multi-VM PD snapshot shows the same value on each of its VM rows
+        ("Reclaimable MiB", lambda r: mib(r.get("reclaimable_bytes"))),
+        ("Snapshot size MiB", lambda r: mib(r.get("size_bytes"))),
+        ("VMs in snapshot", lambda r: r.get("vms_in_snapshot")),
         ("Location", lambda r: r["location"]),
         ("Datacenter", lambda r: dc), ("Cluster", lambda r: r["cluster_name"]), ("Host", lambda r: r["host_name"]),
-        ("Recovery point UUID", lambda r: r["uuid"]), ("VM UUID", lambda r: r["vm_uuid"]),
+        ("Snapshot ID", lambda r: r.get("snapshot_id") or r["uuid"]), ("VM UUID", lambda r: r["vm_uuid"]),
     ], rps)
 
     # ----------------------------------------------------------------- vNGT
@@ -504,7 +511,9 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
     # --------------------------------------------------------------- vSubnet
     nics_per_subnet = Counter(n["subnet_uuid"] for v in inv["vms"] for n in v["nics"])
     tabs["vSubnet"] = _build("vSubnet", [
-        ("Subnet", lambda s: s["name"]), ("Type", lambda s: s["type"]), ("VLAN", lambda s: s["vlan"]),
+        ("Subnet", lambda s: s["name"]), ("Type", lambda s: s["type"]),
+        ("Networking", lambda s: {True: "Advanced (Flow Virtual Networking)", False: "Basic"}.get(s.get("advanced"))),
+        ("VLAN / VNI", lambda s: s["vlan"]),
         ("Datacenter", lambda s: dc), ("Cluster", lambda s: s["cluster_name"]), ("Virtual switch", lambda s: s["vswitch"]),
         ("VPC", lambda s: s["vpc"]), ("Network", lambda s: s["cidr"]), ("Gateway", lambda s: s["gateway"]),
         ("IPAM", lambda s: s["ipam"]), ("IP pools", lambda s: s["pools"]), ("DHCP server", lambda s: s["dhcp_server"]),
@@ -513,15 +522,12 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
     ], sorted(inv["subnets"], key=lambda s: (s["cluster_name"], s["name"])))
 
     # ------------------------------------------------------------ vContainer
-    ctr_prov = defaultdict(int)
-    ctr_vms = defaultdict(set)
-    ctr_disks = Counter()
-    for v in inv["vms"]:
-        for d in v["disks"]:
-            if d["container_uuid"]:
-                ctr_prov[d["container_uuid"]] += d["size_bytes"] or 0
-                ctr_vms[d["container_uuid"]].add(v["uuid"])
-                ctr_disks[d["container_uuid"]] += 1
+    # filled by collect.linking (UUID, name, NDFS path and Prism Element vDisk map)
+    ctr_prov = inv.get("container_prov") or {}
+    ctr_vms = inv.get("container_vms") or {}
+    ctr_disks = Counter(d["container_uuid"] for v in inv["vms"] for d in v["disks"] if d.get("container_uuid"))
+    if not ctr_disks:  # VM payloads had no container IDs: count Prism Element's vDisks instead
+        ctr_disks = Counter(c for _, c, _ in (inv.get("vdisk_map") or []))
 
     def free_pct(c):
         cap, free = c.get("capacity_bytes"), c.get("free_bytes")
@@ -586,12 +592,23 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
             out.append(f"{s // 3600}h" if s >= 3600 and s % 3600 == 0 else f"{s // 60}m")
         return ", ".join(out)
 
+    prot_rows = [{"kind": "Protection policy (EC)", "name": p["name"], "cluster": "", "description": p["description"],
+                  "categories": ", ".join(p["categories"]), "rpo": rpo(p),
+                  "locations": ", ".join(filter(None, p["locations"])), "vms": prot_count.get(p["name"], 0),
+                  "exclusive": None, "active": None, "uuid": p["uuid"]}
+                 for p in sorted(inv["protection_policies"], key=lambda p: p["name"])]
+    prot_rows += [{"kind": "Protection domain (PD)" + (" - Metro" if d["metro"] else ""), "name": d["name"],
+                   "cluster": d["cluster_name"], "description": "", "categories": "",
+                   "rpo": f"{d['schedules']} schedule(s)", "locations": ", ".join(d["remote_sites"]),
+                   "vms": len(d["vms"]), "exclusive": d["exclusive_bytes"], "active": d["active"], "uuid": ""}
+                  for d in sorted(inv.get("protection_domains") or [], key=lambda d: (d["cluster_name"], d["name"]))]
     tabs["vProtection"] = _build("vProtection", [
-        ("Policy", lambda p: p["name"]), ("Description", lambda p: p["description"]),
-        ("Categories", lambda p: ", ".join(p["categories"])), ("RPO", rpo),
-        ("Locations", lambda p: ", ".join(filter(None, p["locations"]))),
-        ("# VMs", lambda p: prot_count.get(p["name"], 0)), ("UUID", lambda p: p["uuid"]),
-    ], sorted(inv["protection_policies"], key=lambda p: p["name"]))
+        ("Type", lambda p: p["kind"]), ("Name", lambda p: p["name"]), ("Cluster", lambda p: p["cluster"]),
+        ("Description", lambda p: p["description"]), ("Categories", lambda p: p["categories"]),
+        ("RPO / schedules", lambda p: p["rpo"]), ("Remote sites / locations", lambda p: p["locations"]),
+        ("# VMs", lambda p: p["vms"]), ("Active", lambda p: p["active"]),
+        ("Snapshot exclusive usage MiB", lambda p: mib(p["exclusive"])), ("UUID", lambda p: p["uuid"]),
+    ], prot_rows)
 
     # --------------------------------------------------------------- vHealth
     tabs["vHealth"] = _build("vHealth", [
@@ -613,6 +630,8 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
         ("Duration (s)", lambda s: s.get("duration_s")),
         ("API calls", lambda s: s.get("api_calls")),
         ("Warnings", lambda s: len(inv["errors"])),
+        ("Prism Element access", lambda s: s.get("pe_access")),
+        ("vDisk to container links", lambda s: s.get("disk_container_links")),
         ("Collected by", lambda s: s.get("tool")),
     ], [src])
 

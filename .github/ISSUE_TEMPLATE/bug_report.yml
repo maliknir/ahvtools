@@ -60,6 +60,12 @@ body:
         Copy the rows of type **Collection warning** from the vHealth tab, or the "Warning:" rows from the vMetaData sheet in the Excel export. For connection problems, paste the error message. Running the CLI with `-debug` adds more detail.
       render: text
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics (optional, very helpful for empty/wrong columns)
+      description: |
+        Run with `-Diagnostics` (CLI) or use *Export → Diagnostics for a bug report* (GUI), then drag the `AHVTools_diagnostics_*.json` file here. It holds only the shape of the API responses: names and IPs are removed, and IDs are hashed.
+  - type: textarea
     id: command
     attributes:
       label: Command line (CLI only)

@@ -8,7 +8,8 @@ backingInfo/networkInfo to nicBackingInfo/nicNetworkInfo in vmm v4.1).
 from __future__ import annotations
 
 from ..client import PrismClient
-from .common import empty_inventory, is_system_container, g, ip_of, new_vm, parse_time, record_error, to_int
+from .common import (attach_vm, empty_inventory, g, ip_of, is_system_container, new_snapshot, new_vm, parse_time,
+                     record_error, to_int)
 
 CL = "/api/clustermgmt/v4.0/config"
 NET = "/api/networking/v4.0/config"
@@ -163,6 +164,12 @@ def collect(client: PrismClient) -> dict:
     _step(inv, "virtual switches", vswitches)
 
     def subnets():
+        vpc_names = {}
+        try:
+            vpc_names = {v.get("extId"): v.get("name", "") for v in client.v4_list(f"{NET}/vpcs", label="VPCs")}
+        except Exception as exc:  # noqa: BLE001 - VPCs only exist with Flow Virtual Networking
+            if "404" not in str(exc):
+                record_error(inv, "VPCs", exc)
         for s in client.v4_list(f"{NET}/subnets", label="Subnets"):
             ipc = (s.get("ipConfig") or [{}])[0] or {}
             v4c = ipc.get("ipv4") or {}
@@ -183,11 +190,14 @@ def collect(client: PrismClient) -> dict:
                 "vlan": s.get("networkId"), "cluster_uuid": cl_uuid,
                 "cluster_name": s.get("clusterName") or lookups["clusters"].get(cl_uuid, {}).get("name", ""),
                 "vswitch": lookups["vswitches"].get(vs_uuid, {}).get("name", s.get("virtualSwitchName", "") or ""),
-                "vpc": g(s, "vpc.name", default="") or (g(s, "vpcReference", default="") or ""),
+                "vpc": g(s, "vpc.name", default="") or vpc_names.get(g(s, "vpcReference", default=""), "")
+                       or (g(s, "vpcReference", default="") or ""),
                 "cidr": cidr, "gateway": ip_of(v4c.get("defaultGatewayIp")),
                 "ipam": bool(cidr), "pools": pools,
                 "dhcp_server": ip_of(v4c.get("dhcpServerAddress")),
                 "external": s.get("isExternal"), "nat": s.get("isNatEnabled"),
+                # overlay (VPC) subnets are always Flow Virtual Networking; VLAN subnets say so explicitly
+                "advanced": True if s.get("subnetType") == "OVERLAY" else s.get("isAdvancedNetworking"),
             }
             inv["subnets"].append(sn)
             lookups["subnets"][sn["uuid"]] = sn
@@ -307,21 +317,45 @@ def collect(client: PrismClient) -> dict:
     # ------------------------------------------------------ recovery points
     def recovery_points():
         vm_lookup = {vm["uuid"]: vm for vm in inv["vms"]}
-        for r in client.v4_list(f"{DP}/recovery-points", label="Recovery points"):
-            vm_rps = r.get("vmRecoveryPoints") or [{}]
+        rps = client.v4_list(f"{DP}/recovery-points", label="Recovery points")
+
+        def has_vms(r):
+            return any((v or {}).get("vmExtId") for v in (r.get("vmRecoveryPoints") or []))
+
+        missing = [r for r in rps if not has_vms(r)]
+        if missing:
+            # Some PC versions omit vmRecoveryPoints from list responses, which left the VM column empty.
+            # 1st choice: v3 vm_recovery_points (one row per VM, includes the VM name).
+            try:
+                from .v3 import parse_v3_vm_rp
+                v3rows = [parse_v3_vm_rp(x, vm_lookup) for x in
+                          client.v3_list("vm_recovery_point", length=250, label="Recovery points (per VM, v3)")]
+                if v3rows or not rps:
+                    inv["recovery_points"].extend(v3rows)
+                    return
+            except Exception as exc:  # noqa: BLE001
+                record_error(inv, "recovery points (v3 per-VM fallback)", exc)
+            # 2nd choice: fetch each recovery point individually (bounded)
+            for r in client.iter_progress(missing[:PER_ENTITY_CALL_LIMIT], "Recovery point details"):
+                try:
+                    full = client.get(f"{DP}/recovery-points/{r.get('extId')}").get("data") or {}
+                    r["vmRecoveryPoints"] = full.get("vmRecoveryPoints") or []
+                except Exception as exc:  # noqa: BLE001
+                    record_error(inv, f"recovery point {r.get('name')}", exc)
+                    break
+        for r in rps:
+            vm_rps = [v for v in (r.get("vmRecoveryPoints") or []) if v] or [{}]
             for vrp in vm_rps:
                 vm_uuid = vrp.get("vmExtId", "")
-                vm = vm_lookup.get(vm_uuid, {})
-                inv["recovery_points"].append({
-                    "uuid": r.get("extId", ""), "name": r.get("name", ""),
-                    "vm_uuid": vm_uuid, "vm_name": vm.get("name", ""),
-                    "power_state": vm.get("power_state", ""),
-                    "cluster_name": vm.get("cluster_name", ""), "host_name": vm.get("host_name", ""),
-                    "created": parse_time(r.get("creationTime")),
-                    "expires": parse_time(r.get("expirationTime")),
-                    "type": r.get("recoveryPointType", ""), "status": r.get("status", ""),
-                    "location": g(r, "locationAgnosticId", default=""),
-                })
+                row = new_snapshot(
+                    uuid=r.get("extId", ""), name=r.get("name", ""), kind="Recovery point (EC)",
+                    vm_uuid=vm_uuid, created=parse_time(r.get("creationTime")),
+                    expires=parse_time(r.get("expirationTime")),
+                    type=r.get("recoveryPointType", ""), status=r.get("status", ""),
+                    location=g(r, "locationReferences.0.locationExtId", default="") or "",
+                    snapshot_id=r.get("extId", ""), vms_in_snapshot=len(r.get("vmRecoveryPoints") or []) or None,
+                )
+                inv["recovery_points"].append(attach_vm(row, vm_lookup.get(vm_uuid)))
     _step(inv, "recovery points", recovery_points)
 
     return inv

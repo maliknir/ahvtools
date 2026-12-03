@@ -38,6 +38,7 @@ class State:
         self.prefs = load_prefs()
         self.options = {"exclude_annotations": False, "exclude_tags": False}
         self.job = {"running": False, "log": [], "error": None, "done": False}
+        self.client = None
 
     def rebuild(self):
         health = run_checks(self.inventory, self.prefs)
@@ -67,7 +68,8 @@ def _collect_job(state: State, params: dict) -> None:
         client = PrismClient(server, user, pwd or "", key,
                              verify_ssl=(params.get("cacert") or True) if params.get("verify", True) else False, timeout=int(params.get("timeout") or 60),
                              progress=progress)
-        inv = collect(client, api=params.get("api") or "auto", with_stats=not params.get("nostats"))
+        inv = collect(client, api=params.get("api") or "auto", with_stats=not params.get("nostats"),
+                      pe_data=not params.get("nope"))
         if params.get("remember"):
             # only after a successful login, so a mistyped password is never stored
             try:
@@ -81,6 +83,7 @@ def _collect_job(state: State, params: dict) -> None:
                 progress(f"Could not save credentials: {exc}")
         with state.lock:
             state.inventory = inv
+            state.client = client
             state.options = {"exclude_annotations": bool(params.get("exclude_annotations")),
                              "exclude_tags": bool(params.get("exclude_tags"))}
             state.rebuild()
@@ -233,6 +236,11 @@ def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None
 
         @staticmethod
         def _build_export(tmp, fmt, which, tabs, src, errs, inv, db):
+            if fmt == "diag":
+                from ..diagnostics import write as write_diag
+                path = write_diag(state.client, inv, tmp / default_filename(src, "json").replace(
+                    "AHVTools_", "AHVTools_diagnostics_"))
+                return path, "application/json"
             if fmt == "csv" and len(tabs) == 1:
                 path = write_csv(tabs, tmp, db_columns=db)[0]
                 ctype = "text/csv"

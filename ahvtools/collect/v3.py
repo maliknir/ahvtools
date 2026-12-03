@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..client import PrismClient
-from .common import empty_inventory, is_system_container, g, new_vm, parse_time, record_error, to_int
+from .common import attach_vm, empty_inventory, g, is_system_container, new_snapshot, new_vm, parse_time, record_error, to_int
 
 
 def probe(client: PrismClient) -> bool:
@@ -133,6 +133,8 @@ def collect(client: PrismClient) -> dict:
                 "pools": ", ".join(p.get("range", "") for p in (ipc.get("pool_list") or [])),
                 "dhcp_server": g(ipc, "dhcp_server_address.ip", default=""),
                 "external": res.get("is_external"), "nat": res.get("enable_nat"),
+                "advanced": (True if res.get("subnet_type") == "OVERLAY" or g(res, "vpc_reference.uuid")
+                             else res.get("is_advanced_networking")),
             }
             inv["subnets"].append(sn)
             lk["subnets"][sn["uuid"]] = sn
@@ -196,21 +198,24 @@ def collect(client: PrismClient) -> dict:
     def recovery_points():
         vm_lookup = {vm["uuid"]: vm for vm in inv["vms"]}
         for r in client.v3_list("vm_recovery_point", label="Recovery points"):
-            res = g(r, "status.resources", default={}) or {}
-            vm_uuid = g(res, "parent_vm_reference.uuid", default="")
-            vm = vm_lookup.get(vm_uuid, {})
-            inv["recovery_points"].append({
-                "uuid": g(r, "metadata.uuid", default=""), "name": g(r, "status.name", default=""),
-                "vm_uuid": vm_uuid, "vm_name": vm.get("name", g(res, "parent_vm_reference.name", default="")),
-                "power_state": vm.get("power_state", ""),
-                "cluster_name": vm.get("cluster_name", ""), "host_name": vm.get("host_name", ""),
-                "created": parse_time(res.get("creation_time")),
-                "expires": parse_time(res.get("expiration_time")),
-                "type": res.get("recovery_point_type", ""), "status": g(r, "status.state", default=""),
-                "location": g(res, "source_availability_zone", default=""),
-            })
+            inv["recovery_points"].append(parse_v3_vm_rp(r, vm_lookup))
     _step(inv, "recovery points", recovery_points)
     return inv
+
+
+def parse_v3_vm_rp(r: dict, vm_lookup: dict) -> dict:
+    """v3 vm_recovery_point: one row per VM, with the parent VM's name - used by v3 and as v4 fallback."""
+    res = g(r, "status.resources", default={}) or {}
+    vm_uuid = g(res, "parent_vm_reference.uuid", default="")
+    row = new_snapshot(
+        uuid=g(r, "metadata.uuid", default=""), name=g(r, "status.name", "spec.name", default=""),
+        kind="Recovery point (EC)", vm_uuid=vm_uuid, vm_name=g(res, "parent_vm_reference.name", default=""),
+        created=parse_time(res.get("creation_time")), expires=parse_time(res.get("expiration_time")),
+        type=res.get("recovery_point_type", ""), status=g(r, "status.state", default=""),
+        location=g(res, "source_availability_zone_reference.name", "source_availability_zone", default="") or "",
+        snapshot_id=g(r, "metadata.uuid", default=""), vms_in_snapshot=1,
+    )
+    return attach_vm(row, vm_lookup.get(vm_uuid))
 
 
 def _parse_vm(e: dict, lk: dict) -> dict:

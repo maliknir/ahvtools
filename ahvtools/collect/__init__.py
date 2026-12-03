@@ -7,7 +7,8 @@ import time
 
 from .. import TOOL_NAME, __version__
 from ..client import ApiError, PrismClient
-from . import stats, v2, v3, v4
+from . import pe, stats, v2, v3, v4
+from .linking import derive_policy_membership, link_disks_to_containers
 
 
 def detect_api(client: PrismClient) -> str:
@@ -23,7 +24,8 @@ def detect_api(client: PrismClient) -> str:
     raise ApiError("No supported Nutanix API found on server. " + " | ".join(errors))
 
 
-def collect(client: PrismClient, api: str = "auto", with_stats: bool = True) -> dict:
+def collect(client: PrismClient, api: str = "auto", with_stats: bool = True, pe_data: bool = True,
+            pe_direct: bool = True) -> dict:
     t0 = time.time()
     client.progress(f"Connecting to {client.base}")
     if api == "auto":
@@ -42,7 +44,12 @@ def collect(client: PrismClient, api: str = "auto", with_stats: bool = True) -> 
         inv = v2.collect(client)
     else:
         raise ValueError(f"unknown api {api!r}")
+    if api in ("v4", "v3") and pe_data:
+        # protection domains, PD snapshots (reclaimable space) and vDisk->container map live on each cluster
+        pe.collect_from_pc(client, inv, allow_direct=pe_direct)
 
+    link_disks_to_containers(inv)
+    derive_policy_membership(inv)
     src = inv["source"]
     src.update({
         "server": client.server,

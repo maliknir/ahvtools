@@ -67,6 +67,7 @@ class PrismClient:
             except Exception:  # pragma: no cover
                 warnings.filterwarnings("ignore")
         self.calls = 0
+        self.samples: dict[str, Any] = {}  # first response per endpoint, for redacted diagnostics
 
     # ------------------------------------------------------------------ raw
     def request(self, method: str, path: str, *, params=None, json=None) -> Any:
@@ -104,10 +105,24 @@ class PrismClient:
             if not resp.content:
                 return {}
             try:
-                return resp.json()
+                data = resp.json()
             except ValueError as exc:
                 raise ApiError(f"Non-JSON response from {path}", resp.status_code, url) from exc
+            self._sample(method, path, params, json, data)
+            return data
         raise ApiError(f"Cannot reach {url}: {last_exc}", None, url)
+
+    def _sample(self, method, path, params, body, data) -> None:
+        import re
+
+        key = re.sub(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "{id}", path)
+        if isinstance(body, dict) and body.get("entity_type"):
+            key += f" [{body['entity_type']}]"
+        if isinstance(params, dict) and params.get("proxyClusterUuid"):
+            key += " [via PC proxy]"
+        key = f"{method} {key}"
+        if key not in self.samples and len(self.samples) < 200:
+            self.samples[key] = data
 
     def get(self, path: str, params=None) -> Any:
         return self.request("GET", path, params=params)

@@ -47,18 +47,18 @@ Dependencies: `requests`, `openpyxl`, `cryptography`.
 | **vNetwork** | vNetwork | One row per vNIC: subnet, VLAN, virtual switch, MAC, IPs, connected |
 | **vCD** | vCD | CD-ROM devices and mounted ISOs |
 | **vGPU** | – | vGPU / passthrough GPUs per VM |
-| **vSnapshot** | vSnapshot | Recovery points (PC) or VM snapshots (PE), with age |
+| **vSnapshot** | vSnapshot | Every snapshot with its **type** (EC recovery point, PD snapshot or VM snapshot), owning VM, protection domain or policy, age, and **reclaimable space** (PD snapshots) |
 | **vNGT** | vTools | Nutanix Guest Tools: installed, version, upgradeable, comms link, VSS |
 | **vCategory** | (tags) | Category key:value per VM |
 | **vCluster** | vCluster | Hosts, cores, memory, vCPU:core, N+1 memory headroom, storage, RF/FT, AOS/AHV versions, NTP/DNS |
 | **vHost** | vHost | Hardware, CPU/memory, live usage, VM density, vCPUs per core, AHV version, CVM/IPMI IPs, serials |
 | **vNIC** | vNIC | Physical host NICs: speed, link, driver/firmware, upstream switch/port |
 | **vSwitch** | vSwitch / dvSwitch | AHV virtual switches: bond mode, MTU, uplinks |
-| **vSubnet** | vPort / dvPort | Subnets: VLAN, CIDR, IPAM pools, VPC, number of VM NICs |
-| **vContainer** | vDatastore | Capacity, provisioned, in use, free %, RF, compression/dedup/EC |
+| **vSubnet** | vPort / dvPort | Subnets: **basic vs. advanced** (Flow Virtual Networking), VLAN/VNI, CIDR, IPAM pools, VPC, number of VM NICs |
+| **vContainer** | vDatastore | Capacity, provisioned, in use, free %, number of VMs and vDisks, RF, compression/dedup/EC |
 | **vVolumeGroup** | vMultiPath / RDM | Volume groups, size, attachments |
 | **vImage** | vFileInfo | Image library and how many disks/CD-ROMs use each image |
-| **vProtection** | – | Protection policies, RPO, categories, number of VMs |
+| **vProtection** | – | EC protection policies (RPO, categories) **and** protection domains (schedules, remote sites, snapshot exclusive usage), each with its number of VMs |
 | **vHealth** | vHealth | Health-check findings (see below) |
 | **vSource** | vSource | Connection and collection metadata |
 | **vMetaData** (xlsx) | vMetaData | Tool version, timestamps, collection warnings |
@@ -188,6 +188,7 @@ Linux cron:
 | VMs (disks, NICs, CD-ROMs, GPUs, NGT, boot, vTPM) | `vmm/v4.0/ahv/config/vms` | `v3 vms/list` | `v2.0 vms` + `v1 vms` (NGT/stats) |
 | Subnets, virtual switches | `networking/v4.0` | `v3 subnets` (no vSwitch) | `v2.0 networks` |
 | Host NICs | `clustermgmt …/hosts/{id}/host-nics` | – | `v2.0 hosts/{id}/host_nics` |
+| Protection domains, PD snapshots (reclaimable space), vDisk → container | per cluster: `v2.0 protection_domains`, `protection_domains/dr_snapshots`, `virtual_disks`, through Prism Central's proxy or directly on the cluster VIP (same user/password) | same | `v2.0` directly |
 | Categories, images, VGs | `prism/v4.0`, `vmm/v4.0/content`, `volumes/v4.0` | v3 | v2.0 (no categories) |
 | Recovery points, protection policies | `dataprotection/v4.0`, `datapolicies/v4.0` | `v3 vm_recovery_points`, `protection_rules` | `v2.0 snapshots` |
 | Live usage (CPU %, memory %, used bytes, IOPS) | v3 **groups** API | groups API | stats in v2/v1 payloads |
@@ -229,9 +230,15 @@ Linux cron:
 * Live stats are point-in-time, the same kind of "quick stats" RVTools shows, not averages or peaks over time.
 * v4 field names differ slightly across PC minor versions. The collector reads them defensively and has been tested against the built-in mock, not yet against every PC release.
 
+### Snapshots and reclaimable space
+
+* **EC recovery points** (Leap / protection policies) come from Prism Central. Nutanix's APIs don't report their reclaimable space, so that column stays empty for them.
+* **PD snapshots** come from each cluster. *Reclaimable MiB* is Nutanix's `exclusive_usage_in_bytes`, which is the space freed if **only that snapshot** is deleted. Data shared between snapshots isn't counted for any one of them, so a protection domain's total exclusive usage (shown in vProtection) can be larger than the sum of its snapshots.
+* To read PD data, AHVTools uses Prism Central's proxy, or connects to each cluster's virtual IP with the same user/password. Use `-NoPE` to skip this, or `-PEProxyOnly` to never connect to clusters directly. With API-key login only the proxy can be used. How each cluster was reached is shown in vSource.
+
 ## Feedback and bug reports
 
-Please open an issue at https://github.com/maliknir/ahvtools/issues/new/choose. The bug form asks for the AHVTools version, Prism Central / AOS version, the API used and the **Collection warning** rows from the vHealth tab, which is usually everything needed to fix a field mapping. **Don't attach full exports**, because they contain IPs, MACs and serial numbers. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+Please open an issue at https://github.com/maliknir/ahvtools/issues/new/choose. The bug form asks for the AHVTools version, Prism Central / AOS version, the API used and the **Collection warning** rows from the vHealth tab, which is usually everything needed to fix a field mapping. If a column is empty or wrong, also attach the **redacted diagnostics file** (`-Diagnostics` on the CLI, or *Export → Diagnostics for a bug report* in the GUI). It contains only the structure of the API responses: names, IPs and MACs are removed and IDs are replaced by hashes. **Don't attach full exports**, because they contain IPs, MACs and serial numbers. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

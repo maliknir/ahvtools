@@ -31,7 +31,7 @@ EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
 # canonical spelling for case-insensitive single-dash switches (RVTools is case-insensitive)
 SWITCHES = ["-s", "-u", "-p", "-c", "-d", "-f", "-passthroughAuth", "-apikey", "-ExcludeCustomAnnotations",
-            "-ExcludeTags", "-DBColumnNames", "-GetFileInfo", "-api", "-NoStats", "-VerifySSL", "-NoVerifySSL", "-CACert",
+            "-ExcludeTags", "-DBColumnNames", "-GetFileInfo", "-api", "-NoStats", "-NoPE", "-PEProxyOnly", "-Diagnostics", "-VerifySSL", "-NoVerifySSL", "-CACert",
             "-prefs", "-timeout", "-quiet", "-debug", "-dc", "-input", "-output", "-NoSourceColumn",
             "-SMTPserver", "-SMTPport", "-SMTPuser", "-SMTPpassword", "-SMTPtls", "-Mailto", "-Mailfrom",
             "-Mailsubject", "-Attachment", "-port", "-vms", "-clusters", "-noBrowser", "-host", "-stdin",
@@ -100,6 +100,14 @@ environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""
     ap.add_argument("-api", dest="api", default="auto", choices=["auto", "v4", "v3", "v2"],
                     help="API to use (default auto: v4, then v3, then Prism Element v2)")
     ap.add_argument("-NoStats", dest="nostats", action="store_true", help="skip live usage stats (faster)")
+    ap.add_argument("-NoPE", dest="nope", action="store_true",
+                    help="do not contact the clusters (Prism Element) for protection domains, PD snapshots and "
+                         "reclaimable space")
+    ap.add_argument("-PEProxyOnly", dest="peproxyonly", action="store_true",
+                    help="reach clusters only through Prism Central's proxy, never directly on their VIP")
+    ap.add_argument("-Diagnostics", dest="diag", action="store_true",
+                    help="also write a redacted AHVTools_diagnostics_*.json (API response shapes, no names/IPs) "
+                         "to attach to bug reports")
     ap.add_argument("-CACert", dest="cacert", help="CA bundle (PEM) that signed the Prism certificate")
     ap.add_argument("-NoVerifySSL", dest="noverify", action="store_true",
                     help="do NOT verify the TLS certificate (self-signed lab certs; exposes credentials to MITM)")
@@ -199,7 +207,8 @@ def run_export(args) -> int:
               "intercepted by anyone able to intercept traffic to this Prism instance.", file=sys.stderr)
     client = PrismClient(args.server, user, pwd, key, verify_ssl=verify, timeout=args.timeout, progress=say)
     try:
-        inv = collect(client, api=args.api, with_stats=not args.nostats)
+        inv = collect(client, api=args.api, with_stats=not args.nostats, pe_data=not args.nope,
+                      pe_direct=not args.peproxyonly)
     except ApiError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return EXIT_ERROR
@@ -226,6 +235,10 @@ def run_export(args) -> int:
         else:
             write_json(tabs, path, src, inventory=inv, errors=errs)
         say(f"Wrote {path.resolve()}")
+    if args.diag:
+        from .diagnostics import write as write_diag
+        p = write_diag(client, inv, out_dir / default_filename(src, "json").replace("AHVTools_", "AHVTools_diagnostics_"))
+        say(f"Wrote redacted diagnostics {p.resolve()} - safe to attach to a GitHub issue")
     crit = sum(1 for h in health if h["severity"] == "Critical")
     say(f"vHealth: {len(health)} findings ({crit} critical)")
     return EXIT_OK

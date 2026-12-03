@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..client import PrismClient
-from .common import empty_inventory, is_system_container, g, new_vm, parse_time, ppm_to_pct, record_error, to_int
+from .common import attach_vm, new_snapshot, empty_inventory, is_system_container, g, new_vm, parse_time, ppm_to_pct, record_error, to_int
 
 V1 = "/PrismGateway/services/rest/v1"
 V2 = "/PrismGateway/services/rest/v2.0"
@@ -123,6 +123,7 @@ def collect(client: PrismClient) -> dict:
                 "gateway": ipc.get("default_gateway", ""), "ipam": bool(ipc.get("network_address")),
                 "pools": ", ".join(p.get("range", "") for p in (ipc.get("pool") or [])),
                 "dhcp_server": ipc.get("dhcp_server_address", ""), "external": None, "nat": None,
+                "advanced": False,  # Prism Element networks are always basic VLAN networks
             }
             inv["subnets"].append(sn)
             lk["networks"][sn["uuid"]] = sn
@@ -195,17 +196,24 @@ def collect(client: PrismClient) -> dict:
 
     def snapshots():
         vm_lookup = {vm["uuid"]: vm for vm in inv["vms"]}
-        for s in client.v2_list("/snapshots/", label="Snapshots"):
+        for s in client.v2_list("/snapshots/", label="VM snapshots"):
             vm_uuid = s.get("vm_uuid", "")
-            vm = vm_lookup.get(vm_uuid, {})
-            inv["recovery_points"].append({
-                "uuid": s.get("uuid", ""), "name": s.get("snapshot_name", ""), "vm_uuid": vm_uuid,
-                "vm_name": vm.get("name", ""), "power_state": vm.get("power_state", ""),
-                "cluster_name": cluster.get("name", ""), "host_name": vm.get("host_name", ""),
-                "created": parse_time(s.get("created_time")), "expires": None,
-                "type": "VM_SNAPSHOT", "status": "COMPLETE", "location": "local",
-            })
+            row = new_snapshot(
+                uuid=s.get("uuid", ""), name=s.get("snapshot_name", ""), kind="VM snapshot",
+                vm_uuid=vm_uuid, cluster_name=cluster.get("name", ""), created=parse_time(s.get("created_time")),
+                type="CRASH_CONSISTENT", status="COMPLETE", location="local", snapshot_id=s.get("uuid", ""),
+                vms_in_snapshot=1,
+            )
+            inv["recovery_points"].append(attach_vm(row, vm_lookup.get(vm_uuid)))
+
+    def pe_data():
+        from .pe import collect_cluster
+        vm_by_uuid = {vm["uuid"].lower(): vm for vm in inv["vms"]}
+        vm_by_name = {(vm["cluster_name"], vm["name"]): vm for vm in inv["vms"]}
+        collect_cluster(lambda path, params=None: client.get(f"{V2}{path}", params=params),
+                        cluster, inv, vm_by_uuid, vm_by_name)
     _step(inv, "snapshots", snapshots)
+    _step(inv, "protection domains", pe_data)
     return inv
 
 
@@ -250,6 +258,7 @@ def _parse_vm(v: dict, cluster: dict, lk: dict) -> dict:
             "index": addr.get("device_index"), "size_bytes": size, "container_uuid": ctr,
             "container_name": lk["containers"].get(ctr, {}).get("name", ""), "image_name": img_name,
             "vg_uuid": addr.get("volume_group_uuid", "") or "", "is_vg": bool(addr.get("volume_group_uuid")),
+            "ndfs_path": addr.get("ndfs_filepath", "") or "",
         })
 
     for n in v.get("vm_nics") or []:

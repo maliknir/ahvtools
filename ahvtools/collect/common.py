@@ -104,6 +104,8 @@ def empty_inventory() -> dict:
         "recovery_points": [],
         "protection_policies": [],
         "categories": [],
+        "protection_domains": [],
+        "vdisk_map": [],          # (vm_uuid, container_uuid, size) from Prism Element virtual_disks
         "errors": [],
     }
 
@@ -137,3 +139,21 @@ def is_system_container(name: str) -> bool:
 
 def record_error(inv: dict, step: str, exc: Exception) -> None:
     inv["errors"].append({"step": step, "error": str(exc)})
+
+
+def new_snapshot(**kw) -> dict:
+    """One vSnapshot row. kind: 'Recovery point (EC)' | 'PD snapshot' | 'VM snapshot'."""
+    row = {"uuid": "", "name": "", "kind": "", "group": "", "vm_uuid": "", "vm_name": "", "power_state": "",
+           "cluster_name": "", "host_name": "", "created": None, "expires": None, "type": "", "status": "",
+           "location": "", "reclaimable_bytes": None, "size_bytes": None, "snapshot_id": "", "vms_in_snapshot": None}
+    row.update(kw)
+    return row
+
+
+def attach_vm(row: dict, vm: dict | None) -> dict:
+    if vm:
+        row["vm_name"] = row.get("vm_name") or vm.get("name", "")
+        row["power_state"] = vm.get("power_state", "")
+        row["cluster_name"] = row.get("cluster_name") or vm.get("cluster_name", "")
+        row["host_name"] = vm.get("host_name", "")
+    return row

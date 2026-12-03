@@ -31,8 +31,10 @@ def run_checks(inv: dict, prefs: dict) -> list[dict]:
     limit = prefs["snapshot_age_days"]
     for r in inv["recovery_points"]:
         if r.get("created") and (now - r["created"]).days > limit and r.get("type") != "REPLICA":
+            rec = r.get("reclaimable_bytes")
+            extra = f"; deleting it frees ~{rec / 2**30:.1f} GiB" if rec else ""
             add(r["vm_name"] or r["name"],
-                f"Recovery point '{r['name']}' is {(now - r['created']).days} days old (> {limit})",
+                f"{r.get('kind') or 'Snapshot'} '{r['name']}' is {(now - r['created']).days} days old (> {limit}){extra}",
                 "Old snapshot", "Warning", "VM", r.get("cluster_name", ""))
 
     # ------------------------------------------------------------------ NGT
