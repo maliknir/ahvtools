@@ -34,7 +34,7 @@ class PrismClient:
         username: str | None = None,
         password: str | None = None,
         api_key: str | None = None,
-        verify_ssl: bool | str = False,
+        verify_ssl: bool | str = True,
         timeout: int = 60,
         retries: int = 3,
         progress: Callable[[str], None] | None = None,
@@ -80,7 +80,9 @@ class PrismClient:
                                             verify=self.session.verify)
             except requests.exceptions.SSLError as exc:
                 raise ApiError(
-                    f"TLS verification failed for {self.base} (drop -VerifySSL, or pass -CACert <bundle>): {exc}", None, url
+                    f"TLS certificate of {self.base} could not be verified. Pass the CA that signed it with "
+                    f"-CACert <pem> (recommended), or accept the risk with -NoVerifySSL / untick 'Verify TLS "
+                    f"certificate' in the GUI (lab only). Details: {exc}", None, url
                 ) from exc
             except requests.exceptions.RequestException as exc:
                 last_exc = exc

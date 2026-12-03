@@ -89,7 +89,7 @@ Thresholds live in `~/.ahvtools/preferences.json` (`%APPDATA%\AHVTools\` on Wind
 
 `ahvtools` (no arguments) or `ahvtools gui` starts a local web UI on `127.0.0.1` and opens your browser. It provides:
 
-* Connect dialog (server, user/password **or** API key, API selection, TLS verification, exclude annotations/categories, skip stats)
+* Connect dialog (server, user/password **or** API key, API selection, TLS verification (on by default), exclude annotations/categories, skip stats)
 * A tab strip like RVTools, with row counts and a critical-findings badge on vHealth
 * Sortable columns, a global filter, optional per-column filters (`>8`, `<50`, `=value`, `!text`), *Powered on only*, *Hide empty columns*
 * Summary tiles on vInfo / vHost / vContainer / vHealth
@@ -124,7 +124,8 @@ ahvtools -s <server[:port]> (-u <user> -p <password|token> | -apikey <key> | -pa
 | `-GetFileInfo` | accepted for compatibility (vImage is always filled) | same |
 | `-api auto\|v4\|v3\|v2` | force an API generation | – |
 | `-NoStats` | skip live usage stats (faster on very large estates) | – |
-| `-VerifySSL`, `-CACert <pem>` | verify the Prism certificate (off by default because most Prism certs are self-signed) | – |
+| `-CACert <pem>` | CA that signed the Prism certificate (certificates are **verified by default**) | – |
+| `-NoVerifySSL` | skip certificate verification. For lab PCs with self-signed certificates only, because credentials could then be intercepted; prints a warning | – |
 | `-prefs <json>` | health-check thresholds | – |
 | `-dc <name>` | value for the Datacenter column | – |
 | `-timeout`, `-quiet`, `-debug` | | – |
@@ -178,6 +179,15 @@ Linux cron:
 `-api auto` probes v4, then v3, then v2. All requests are GETs except v3 list/groups POSTs, which are read-only queries. If one endpoint fails (for example a permission or version gap), the rest of the export continues, and the failure is shown in vHealth and vMetaData.
 
 ---
+
+## Security
+
+* **Read-only.** Only GETs and read-only v3 list/groups queries are sent. Use a Prism Viewer account or a read-only API key.
+* **TLS is verified by default.** If your PC uses an internal CA, pass it with `-CACert`. `-NoVerifySSL` (GUI: untick *Verify TLS certificate*) exists for lab systems with self-signed certificates, and it prints a warning.
+* **No formula injection.** VM names, descriptions and categories can be set by anyone who can edit a VM. In .xlsx exports (including `merge` output) no cell is ever written as a formula, so text such as `=HYPERLINK(...)` stays inert text. In CSV exports, values starting with `= + - @` are prefixed with `'` (OWASP guidance).
+* **GUI:** it listens on 127.0.0.1 only, every API call needs a random session token, passwords are never stored, and export files are built in a private temp folder that is deleted right after the download.
+* **Credentials on the command line:** prefer the password prompt, `AHVTOOLS_PASSWORD`, an API key (`-passthroughAuth`), or an `ahvtools encrypt` token over a plain `-p`. The token only keeps a password out of copied scripts. It is not strong protection against other users on the same machine.
+* **Exports are sensitive:** they contain IPs, MACs, serial numbers and network layout.
 
 ## Notes and limits
 

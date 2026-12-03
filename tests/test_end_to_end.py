@@ -20,7 +20,7 @@ def mock(request):
 
 def test_export_all_xlsx(mock, tmp_path):
     api, server = mock
-    rc = main(["-s", server, "-u", "admin", "-p", "nutanix/4u", "-c", "ExportAll2xlsx",
+    rc = main(["-s", server, "-u", "admin", "-p", "nutanix/4u", "-NoVerifySSL", "-c", "ExportAll2xlsx",
                "-d", str(tmp_path), "-f", "out.xlsx", "-quiet"])
     assert rc == 0
     wb = load_workbook(tmp_path / "out.xlsx", read_only=True)
@@ -40,7 +40,7 @@ def test_export_all_xlsx(mock, tmp_path):
 
 def test_single_tab_csv_and_dbcolumns(mock, tmp_path):
     api, server = mock
-    rc = main(["-s", server, "-apikey", "demo-key", "-c", "ExportvInfo2csv", "-DBColumnNames",
+    rc = main(["-s", server, "-apikey", "demo-key", "-NoVerifySSL", "-c", "ExportvInfo2csv", "-DBColumnNames",
                "-d", str(tmp_path), "-quiet"])
     assert rc == 0
     text = (tmp_path / "AHVTools_tabvInfo.csv").read_text(encoding="utf-8-sig")
@@ -49,7 +49,7 @@ def test_single_tab_csv_and_dbcolumns(mock, tmp_path):
 
 def test_bad_password(mock, tmp_path):
     api, server = mock
-    assert main(["-s", server, "-u", "admin", "-p", "nope", "-d", str(tmp_path), "-quiet"]) == 1
+    assert main(["-s", server, "-u", "admin", "-p", "nope", "-NoVerifySSL", "-d", str(tmp_path), "-quiet"]) == 1
 
 
 def test_encrypted_password_roundtrip():

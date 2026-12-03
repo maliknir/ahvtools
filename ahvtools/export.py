@@ -14,6 +14,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from . import TOOL_NAME, __version__
+from .safe import csv_safe, defuse_worksheet
 from .tabs import TAB_DESCRIPTIONS, Tab, db_name
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E79")
@@ -67,6 +68,7 @@ def write_xlsx(tabs: dict[str, Tab], path: str | Path, source: dict, db_columns:
         ws.append(headers)
         for row in tab.rows:
             ws.append([_cell(v) for v in row])
+        defuse_worksheet(ws)  # never let Prism-controlled text become an Excel formula
         for i, h in enumerate(headers, 1):
             c = ws.cell(row=1, column=i)
             c.fill, c.font = HEADER_FILL, HEADER_FONT
@@ -94,6 +96,7 @@ def write_xlsx(tabs: dict[str, Tab], path: str | Path, source: dict, db_columns:
         meta.append([k, _cell(v)])
     for e in errors or []:
         meta.append([f"Warning: {e['step']}", e["error"][:500]])
+    defuse_worksheet(meta)
     for c in meta[1]:
         c.fill, c.font = HEADER_FILL, HEADER_FONT
     meta.column_dimensions["A"].width = 32
@@ -116,7 +119,7 @@ def write_csv(tabs: dict[str, Tab], directory: str | Path, prefix: str = "AHVToo
             w.writerow(_headers(tab, db_columns))
             for row in tab.rows:
                 w.writerow(["" if v is None else (v.strftime("%Y-%m-%d %H:%M:%S") if isinstance(v, dt.datetime)
-                                                  else _cell(v)) for v in row])
+                                                  else csv_safe(_cell(v))) for v in row])
         out.append(p)
     return out
 

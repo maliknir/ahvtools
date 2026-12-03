@@ -172,7 +172,7 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
       <div class="field"><label>Timeout (s)</label><input id="cTimeout" type="number" value="60" min="10"></div>
     </div>
     <div class="opts">
-      <label class="chk"><input type="checkbox" id="cVerify"> Verify TLS certificate</label>
+      <label class="chk" title="Untick only for lab systems with self-signed certificates: without verification, credentials can be intercepted."><input type="checkbox" id="cVerify" checked> Verify TLS certificate</label>
       <label class="chk"><input type="checkbox" id="cNoStats"> Skip live usage stats</label>
       <label class="chk"><input type="checkbox" id="cExAnnot"> Exclude annotations</label>
       <label class="chk"><input type="checkbox" id="cExTags"> Exclude categories</label>
@@ -364,7 +364,7 @@ menu.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
 });
 function exportView(){
   const t=curTab(); const rows=filteredRows(t);
-  const q=v=>{ if(v==null) return ""; const s=String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const q=v=>{ if(v==null) return ""; let s=String(v); if(typeof v==="string" && /^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
   const csv="﻿"+[t.columns.map(q).join(",")].concat(rows.map(r=>r.map(q).join(","))).join("\r\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   a.download=`AHVTools_${t.name}_filtered.csv`; a.click(); toast(`Exported ${rows.length} rows`);
@@ -378,7 +378,9 @@ $("#btnHelp").onclick = () => openM("#mHelp");
 // --------------------------------------------------------------- connect
 const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("ahvtools.conn")||"{}"); }catch(e){ return {}; } })();
 for(const [k,id] of [["server","#cServer"],["user","#cUser"],["api","#cApi"],["timeout","#cTimeout"]]) if(saved[k]) $(id).value=saved[k];
-for(const [k,id] of [["verify","#cVerify"],["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
+for(const [k,id] of [["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
+$("#cVerify").checked = saved.verify !== false;  // secure by default
+$("#cVerify").onchange = e => { if(!e.target.checked) toast("Certificate checks off: use only on trusted lab networks"); };
 $("#btnConnect").onclick = () => { $("#cErr").style.display="none"; openM("#mConnect"); setTimeout(()=>($("#cServer").value?$("#cPass"):$("#cServer")).focus(),50); };
 $("#mConnect").addEventListener("keydown", e => { if(e.key==="Enter") $("#cGo").click(); });
 let lastParams=null;

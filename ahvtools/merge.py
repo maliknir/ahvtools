@@ -13,6 +13,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 
 from .export import HEADER_FILL, HEADER_FONT
+from .safe import defuse_worksheet
 
 
 def merge_xlsx(inputs: list[str | Path], output: str | Path, add_source_column: bool = True,
@@ -53,6 +54,7 @@ def merge_xlsx(inputs: list[str | Path], output: str | Path, add_source_column: 
         ws.append(cols)
         for d in s["rows"]:
             ws.append([d.get(c) for c in cols])
+        defuse_worksheet(ws)  # inputs may be third-party workbooks; never re-create formulas
         for i in range(1, len(cols) + 1):
             c = ws.cell(row=1, column=i)
             c.fill, c.font = HEADER_FILL, HEADER_FONT

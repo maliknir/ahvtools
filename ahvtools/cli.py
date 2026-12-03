@@ -30,7 +30,7 @@ EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
 # canonical spelling for case-insensitive single-dash switches (RVTools is case-insensitive)
 SWITCHES = ["-s", "-u", "-p", "-c", "-d", "-f", "-passthroughAuth", "-apikey", "-ExcludeCustomAnnotations",
-            "-ExcludeTags", "-DBColumnNames", "-GetFileInfo", "-api", "-NoStats", "-VerifySSL", "-CACert",
+            "-ExcludeTags", "-DBColumnNames", "-GetFileInfo", "-api", "-NoStats", "-VerifySSL", "-NoVerifySSL", "-CACert",
             "-prefs", "-timeout", "-quiet", "-debug", "-dc", "-input", "-output", "-NoSourceColumn",
             "-SMTPserver", "-SMTPport", "-SMTPuser", "-SMTPpassword", "-SMTPtls", "-Mailto", "-Mailfrom",
             "-Mailsubject", "-Attachment", "-port", "-vms", "-clusters", "-noBrowser", "-host"]
@@ -89,9 +89,11 @@ environment: AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""")
     ap.add_argument("-api", dest="api", default="auto", choices=["auto", "v4", "v3", "v2"],
                     help="API to use (default auto: v4, then v3, then Prism Element v2)")
     ap.add_argument("-NoStats", dest="nostats", action="store_true", help="skip live usage stats (faster)")
-    ap.add_argument("-VerifySSL", dest="verify", action="store_true",
-                    help="verify the TLS certificate (default off: most Prism certs are self-signed)")
-    ap.add_argument("-CACert", dest="cacert", help="CA bundle to verify the Prism certificate with")
+    ap.add_argument("-CACert", dest="cacert", help="CA bundle (PEM) that signed the Prism certificate")
+    ap.add_argument("-NoVerifySSL", dest="noverify", action="store_true",
+                    help="do NOT verify the TLS certificate (self-signed lab certs; exposes credentials to MITM)")
+    ap.add_argument("-VerifySSL", dest="verify_compat", action="store_true",
+                    help=argparse.SUPPRESS)  # verification is the default now; kept so old scripts still run
     ap.add_argument("-prefs", dest="prefs", help="preferences JSON with health-check thresholds")
     ap.add_argument("-timeout", dest="timeout", type=int, default=60, help="HTTP timeout in seconds")
     ap.add_argument("-dc", dest="dc", help="value for the Datacenter column (default: Prism Central name)")
@@ -151,7 +153,13 @@ def run_export(args) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
-    verify = args.cacert or bool(args.verify)
+    if args.noverify and args.cacert:
+        print("Error: -CACert and -NoVerifySSL are mutually exclusive", file=sys.stderr)
+        return EXIT_USAGE
+    verify = args.cacert or (not args.noverify)
+    if not verify:
+        print("WARNING: TLS certificate verification is disabled (-NoVerifySSL). Credentials can be "
+              "intercepted by anyone able to intercept traffic to this Prism instance.", file=sys.stderr)
     client = PrismClient(args.server, user, pwd, key, verify_ssl=verify, timeout=args.timeout, progress=say)
     try:
         inv = collect(client, api=args.api, with_stats=not args.nostats)

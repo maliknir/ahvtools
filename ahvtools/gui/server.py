@@ -51,7 +51,7 @@ def _collect_job(state: State, params: dict) -> None:
         pwd = decrypt(params.get("password") or "")
         key = (params.get("apikey") or "").strip() or None
         client = PrismClient(params["server"], params.get("user") or None, pwd, key,
-                             verify_ssl=bool(params.get("verify")), timeout=int(params.get("timeout") or 60),
+                             verify_ssl=(params.get("cacert") or True) if params.get("verify", True) else False, timeout=int(params.get("timeout") or 60),
                              progress=progress)
         inv = collect(client, api=params.get("api") or "auto", with_stats=not params.get("nostats"))
         with state.lock:
@@ -152,7 +152,21 @@ def make_handler(state: State, token: str):
             db = q.get("db") == "1"
             if which != "all":
                 tabs = {which: tabs[which]} if which in tabs else {}
-            tmp = Path(tempfile.mkdtemp(prefix="ahvexp"))
+            # build the file in a private temp dir that is always removed, even on error
+            with tempfile.TemporaryDirectory(prefix="ahvexp") as td:
+                path, ctype = self._build_export(Path(td), fmt, which, tabs, src, errs, inv, db)
+                data = path.read_bytes()
+                fname = path.name
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        @staticmethod
+        def _build_export(tmp, fmt, which, tabs, src, errs, inv, db):
             if fmt == "csv" and len(tabs) == 1:
                 path = write_csv(tabs, tmp, db_columns=db)[0]
                 ctype = "text/csv"
@@ -176,13 +190,7 @@ def make_handler(state: State, token: str):
                     name = name.replace("AHVTools_", f"AHVTools_{which}_")
                 path = write_xlsx(tabs, tmp / name, src, db_columns=db, errors=errs)
                 ctype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            data = path.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            return path, ctype
 
     return H
 
