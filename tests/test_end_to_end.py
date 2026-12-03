@@ -1,0 +1,59 @@
+"""End-to-end tests: run every API generation against the built-in mock Prism."""
+
+import threading
+
+import pytest
+from openpyxl import load_workbook
+
+from ahvtools.cli import main
+from ahvtools.mock import make_server
+
+
+@pytest.fixture(scope="module", params=["v4", "v3", "v2"])
+def mock(request):
+    srv = make_server(port=0, api=request.param, num_vms=60, num_clusters=3)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    yield request.param, f"127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+def test_export_all_xlsx(mock, tmp_path):
+    api, server = mock
+    rc = main(["-s", server, "-u", "admin", "-p", "nutanix/4u", "-c", "ExportAll2xlsx",
+               "-d", str(tmp_path), "-f", "out.xlsx", "-quiet"])
+    assert rc == 0
+    wb = load_workbook(tmp_path / "out.xlsx", read_only=True)
+    names = [ws.title for ws in wb.worksheets]
+    for tab in ("vInfo", "vCPU", "vMemory", "vDisk", "vPartition", "vHost", "vCluster", "vHealth", "vMetaData"):
+        assert tab in names
+    rows = list(wb["vInfo"].iter_rows(values_only=True))
+    header = rows[0]
+    # RVTools-compatible columns used by downstream importers
+    for col in ("VM", "Powerstate", "CPUs", "Memory", "Provisioned MiB", "In Use MiB",
+                "OS according to the configuration file", "VM UUID"):
+        assert col in header
+    assert len(rows) > 1
+    hosts = list(wb["vHost"].iter_rows(values_only=True))
+    assert len(hosts) > 1
+
+
+def test_single_tab_csv_and_dbcolumns(mock, tmp_path):
+    api, server = mock
+    rc = main(["-s", server, "-apikey", "demo-key", "-c", "ExportvInfo2csv", "-DBColumnNames",
+               "-d", str(tmp_path), "-quiet"])
+    assert rc == 0
+    text = (tmp_path / "AHVTools_tabvInfo.csv").read_text(encoding="utf-8-sig")
+    assert text.splitlines()[0].startswith("vm,powerstate")
+
+
+def test_bad_password(mock, tmp_path):
+    api, server = mock
+    assert main(["-s", server, "-u", "admin", "-p", "nope", "-d", str(tmp_path), "-quiet"]) == 1
+
+
+def test_encrypted_password_roundtrip():
+    from ahvtools.secret import decrypt, encrypt
+
+    tok = encrypt("s3cret!")
+    assert tok.startswith("_AHVPWD1:") and decrypt(tok) == "s3cret!"

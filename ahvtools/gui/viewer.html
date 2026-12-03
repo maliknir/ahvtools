@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AHVTools</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#18202c; --muted:#5d6b7e; --line:#dde3ea; --line2:#eef1f5;
+  --brand:#0f1d33; --brand2:#1b3358; --accent:#2f6fde; --accent-soft:#e8f0fd;
+  --crit:#b42318; --crit-bg:#fdecea; --warn:#9a6700; --warn-bg:#fff6dc; --info:#1f5fa8; --info-bg:#eaf2fc;
+  --ok:#1a7f37; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:13px/1.35 var(--sans);color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--brand);color:#e9eef6;display:flex;align-items:center;gap:14px;padding:0 14px;height:48px;flex:none}
+.logo{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:.2px;font-size:15px}
+.logo-mark{width:34px;height:24px;border-radius:6px;letter-spacing:.3px;background:linear-gradient(135deg,#4f8cff,#7bd389);display:grid;place-items:center;color:#0f1d33;font-size:10.5px;font-weight:800}
+.logo small{font-weight:400;color:#9fb0c9;font-size:12px}
+.conn{display:flex;align-items:center;gap:8px;color:#b9c6da;font-size:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.conn b{color:#fff;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:#7b8799;flex:none}
+.dot.on{background:#57d38c}
+.spacer{flex:1}
+.hbtn{background:transparent;border:1px solid #33496d;color:#e9eef6;border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+.hbtn:hover{background:var(--brand2)}
+.hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.hbtn.primary:hover{filter:brightness(1.08)}
+.menu{position:relative}
+.menu-list{display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(15,29,51,.18);min-width:250px;padding:6px;z-index:50}
+.menu.open .menu-list{display:block}
+.menu-list .sec{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 10px 4px}
+.menu-list button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:5px;cursor:pointer}
+.menu-list button:hover{background:var(--accent-soft)}
+.menu-list label{display:flex;gap:8px;align-items:center;padding:7px 10px;font-size:12px;color:var(--muted)}
+nav.tabs{display:flex;gap:2px;padding:6px 10px 0;background:#e7ebf1;border-bottom:1px solid var(--line);overflow-x:auto;flex:none;scrollbar-width:thin}
+nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:6px 10px 7px;border-radius:6px 6px 0 0;cursor:pointer;white-space:nowrap;color:#36445a;display:flex;gap:6px;align-items:center}
+nav.tabs button:hover{background:#dde3eb}
+nav.tabs button.active{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600;position:relative;top:1px}
+.cnt{font-size:11px;color:var(--muted);background:#d6dde7;border-radius:9px;padding:0 6px;font-weight:500}
+nav.tabs button.active .cnt{background:var(--accent-soft);color:var(--accent)}
+.cnt.crit{background:var(--crit);color:#fff}
+.toolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+.toolbar .desc{color:var(--muted);font-size:12px;min-width:0;flex:1 1 260px}
+.search{position:relative}
+.search input{width:260px;padding:6px 10px 6px 28px;border:1px solid var(--line);border-radius:6px;background:#fbfcfd}
+.search input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.search svg{position:absolute;left:8px;top:8px;opacity:.5}
+.chk{display:flex;align-items:center;gap:6px;color:#36445a;font-size:12px;white-space:nowrap;cursor:pointer}
+.tbtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.tbtn:hover{border-color:#b8c3d1}
+.tbtn:disabled{opacity:.45;cursor:default}
+.pager{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}
+.summary{display:flex;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line2);flex:none;flex-wrap:wrap}
+.kpi{border:1px solid var(--line2);border-radius:8px;padding:6px 12px;min-width:120px;background:#fbfcfd}
+.kpi .v{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:11px;color:var(--muted)}
+.kpi.crit .v{color:var(--crit)} .kpi.warn .v{color:var(--warn)} .kpi.info .v{color:var(--info)}
+main{flex:1;overflow:auto;background:var(--panel);position:relative}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+thead th{position:sticky;top:0;background:#f7f9fb;z-index:2;text-align:left;font-weight:600;color:#2c3a4f;border-bottom:1px solid var(--line);border-right:1px solid var(--line2);padding:7px 9px;white-space:nowrap;cursor:pointer;user-select:none}
+thead th:hover{background:#eef2f7}
+thead th .arr{color:var(--accent);margin-left:4px;font-size:10px}
+thead tr.filters th{top:31px;padding:3px 4px;cursor:default;background:#fbfcfd}
+thead tr.filters input{width:100%;min-width:40px;border:1px solid var(--line2);border-radius:4px;padding:3px 5px;font-size:12px;background:#fff}
+thead tr.filters input:focus{outline:none;border-color:var(--accent)}
+tbody td{padding:5px 9px;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:hover td{background:#f3f7fd}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:inherit}
+thead th:first-child{z-index:3;background:#f7f9fb}
+tbody td:first-child{background:#fff;font-weight:550}
+tbody tr:hover td:first-child{background:#f3f7fd}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.uuid{font-family:var(--mono);font-size:11.5px;color:#4a5668}
+.b-yes{color:var(--ok);font-weight:600} .b-no{color:#9aa5b4}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600}
+.pill.Critical{background:var(--crit-bg);color:var(--crit)} .pill.Warning{background:var(--warn-bg);color:var(--warn)} .pill.Info{background:var(--info-bg);color:var(--info)}
+.ps-on{color:var(--ok)} .ps-off{color:#8a95a5}
+.empty{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center;padding:40px}
+.empty h2{color:var(--ink);font-weight:600;margin:0 0 6px}
+footer{flex:none;display:flex;gap:18px;align-items:center;padding:5px 12px;background:#e7ebf1;border-top:1px solid var(--line);color:#4a5668;font-size:12px;white-space:nowrap;overflow:hidden}
+footer b{color:var(--ink);font-weight:600}
+.modal-bg{position:fixed;inset:0;background:rgba(15,29,51,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding-top:8vh}
+.modal-bg.show{display:flex}
+.modal{background:#fff;border-radius:12px;width:min(560px,94vw);box-shadow:0 24px 60px rgba(15,29,51,.35);max-height:84vh;display:flex;flex-direction:column}
+.modal h3{margin:0;padding:16px 20px 4px;font-size:16px}
+.modal .sub{padding:0 20px 10px;color:var(--muted);font-size:12px}
+.modal .body{padding:8px 20px;overflow:auto}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line2)}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:11px}
+.field label{font-size:12px;color:#36445a;font-weight:550}
+.field input,.field select{padding:7px 9px;border:1px solid var(--line);border-radius:6px}
+.field input:focus,.field select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;margin:2px 0 10px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line2)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:4px 0 6px}
+.log{background:#0f1d33;color:#cfe0f7;font:12px/1.5 var(--mono);border-radius:8px;padding:10px 12px;height:150px;overflow:auto;white-space:pre-wrap;display:none;margin-top:6px}
+.err{color:var(--crit);background:var(--crit-bg);border-radius:6px;padding:8px 10px;margin-top:8px;display:none;font-size:12px}
+.mbtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 14px;cursor:pointer}
+.mbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.mbtn:disabled{opacity:.5}
+.prefgrid{display:grid;grid-template-columns:1fr 110px;gap:7px 14px;align-items:center}
+.prefgrid .k{font-size:12.5px}
+.prefgrid input[type=number]{padding:5px 7px;border:1px solid var(--line);border-radius:5px;width:100%}
+.help p{margin:6px 0 10px;color:#36445a}
+.help code{font-family:var(--mono);background:#f1f4f8;padding:1px 5px;border-radius:4px;font-size:12px}
+.toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:#0f1d33;color:#fff;padding:9px 16px;border-radius:8px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:200}
+.toast.show{opacity:1}
+.live-only{} .static-only{display:none}
+body.static .live-only{display:none} body.static .static-only{display:initial}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-mark">AHV</div>AHVTools <small id="ver"></small></div>
+  <div class="conn"><span class="dot" id="dot"></span><span id="connText">Not connected</span></div>
+  <div class="spacer"></div>
+  <button class="hbtn primary live-only" id="btnConnect">Connect…</button>
+  <button class="hbtn live-only" id="btnRefresh" title="Collect again with the same settings">Refresh</button>
+  <label class="hbtn static-only" style="cursor:pointer">Open export…<input type="file" id="fileOpen" accept=".json,.html" hidden></label>
+  <div class="menu" id="exportMenu">
+    <button class="hbtn" id="btnExport">Export ▾</button>
+    <div class="menu-list">
+      <div class="sec live-only">All tabs</div>
+      <button class="live-only" data-exp="all:xlsx">Export all to Excel (.xlsx)</button>
+      <button class="live-only" data-exp="all:csv">Export all to CSV (.zip)</button>
+      <button class="live-only" data-exp="all:html">Export all to HTML report</button>
+      <button class="live-only" data-exp="all:json">Export all to JSON</button>
+      <div class="sec">Active tab</div>
+      <button class="live-only" data-exp="tab:xlsx">Export active tab to Excel</button>
+      <button class="live-only" data-exp="tab:csv">Export active tab to CSV</button>
+      <button data-exp="view:csv">Export filtered view to CSV</button>
+      <label class="live-only"><input type="checkbox" id="dbcols"> Database column names (-DBColumnNames)</label>
+    </div>
+  </div>
+  <button class="hbtn live-only" id="btnPrefs">Preferences</button>
+  <button class="hbtn" id="btnHelp">?</button>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+<div class="summary" id="summary" style="display:none"></div>
+<div class="toolbar" id="toolbar" style="display:none">
+  <div class="desc" id="desc"></div>
+  <label class="chk" id="onlyOnWrap"><input type="checkbox" id="onlyOn"> Powered on only</label>
+  <label class="chk"><input type="checkbox" id="hideEmpty"> Hide empty columns</label>
+  <label class="chk"><input type="checkbox" id="colFilters"> Column filters</label>
+  <div class="search"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 11l4 4" stroke="currentColor" stroke-width="2"/></svg>
+    <input id="q" placeholder="Filter rows…  (all words must match)"></div>
+  <div class="pager"><button class="tbtn" id="prev">‹</button><span id="pageInfo"></span><button class="tbtn" id="next">›</button></div>
+</div>
+<main id="main"><div class="empty" id="empty"><div><h2>No data yet</h2><div id="emptyMsg">Connect to Prism Central to collect the inventory.</div></div></div></main>
+<footer id="status"><span>AHVTools</span></footer>
+
+<!-- Connect dialog -->
+<div class="modal-bg" id="mConnect"><div class="modal">
+  <h3>Connect to Prism</h3>
+  <div class="sub">Prism Central (v4 / v3 APIs) or a standalone Prism Element (v2). Read-only: a Prism Viewer account is enough.</div>
+  <div class="body">
+    <div class="field"><label>Server</label><input id="cServer" placeholder="pc.example.local  or  10.0.0.50:9440" autocomplete="url"></div>
+    <div class="row2">
+      <div class="field"><label>User name</label><input id="cUser" placeholder="admin" autocomplete="username"></div>
+      <div class="field"><label>Password</label><input id="cPass" type="password" autocomplete="current-password"></div>
+    </div>
+    <div class="or">or</div>
+    <div class="field"><label>API key (service account)</label><input id="cKey" placeholder="X-ntnx-api-key" autocomplete="off"></div>
+    <div class="row2">
+      <div class="field"><label>API</label><select id="cApi"><option value="auto">Auto (v4 → v3 → v2)</option><option value="v4">v4 (Prism Central)</option><option value="v3">v3 (Prism Central)</option><option value="v2">v2 (Prism Element)</option></select></div>
+      <div class="field"><label>Timeout (s)</label><input id="cTimeout" type="number" value="60" min="10"></div>
+    </div>
+    <div class="opts">
+      <label class="chk"><input type="checkbox" id="cVerify"> Verify TLS certificate</label>
+      <label class="chk"><input type="checkbox" id="cNoStats"> Skip live usage stats</label>
+      <label class="chk"><input type="checkbox" id="cExAnnot"> Exclude annotations</label>
+      <label class="chk"><input type="checkbox" id="cExTags"> Exclude categories</label>
+    </div>
+    <div class="log" id="cLog"></div>
+    <div class="err" id="cErr"></div>
+  </div>
+  <div class="foot"><button class="mbtn" data-close>Cancel</button><button class="mbtn primary" id="cGo">Connect</button></div>
+</div></div>
+
+<!-- Preferences dialog -->
+<div class="modal-bg" id="mPrefs"><div class="modal">
+  <h3>Preferences – health checks</h3>
+  <div class="sub">Thresholds and switches for the vHealth tab. Saved to your profile and applied immediately.</div>
+  <div class="body"><div class="prefgrid" id="prefGrid"></div></div>
+  <div class="foot"><button class="mbtn" id="pDefaults">Defaults</button><span class="spacer" style="flex:1"></span><button class="mbtn" data-close>Cancel</button><button class="mbtn primary" id="pSave">Save</button></div>
+</div></div>
+
+<!-- Help dialog -->
+<div class="modal-bg" id="mHelp"><div class="modal">
+  <h3>AHVTools</h3>
+  <div class="sub">RVTools-style inventory and health checks for Nutanix AHV.</div>
+  <div class="body help">
+    <p><b>Tabs</b> mirror RVTools (vInfo, vCPU, vMemory, vDisk, vPartition, vNetwork, vHost, vCluster, vHealth…). Where a concept maps, columns keep RVTools' exact names, so tools that read RVTools workbooks can read these exports too.</p>
+    <p><b>Filtering:</b> type in the filter box (every word must match somewhere in the row), or enable <i>Column filters</i> for per-column matching. Click a column header to sort, and click again to reverse.</p>
+    <p><b>Command line</b> (for scheduled tasks):<br><code>ahvtools -s pc.lab -u admin -p &lt;pwd|token&gt; -c ExportAll2xlsx -d /exports</code><br>
+    <code>ahvtools encrypt</code> creates a machine-bound password token · <code>ahvtools merge -input a.xlsx;b.xlsx -output all.xlsx</code></p>
+    <p><b>vPartition</b> shows storage-layer consumption (bytes written by the VM), not in-guest file-system usage: AHV doesn't expose guest partitions through its APIs.</p>
+  </div>
+  <div class="foot"><button class="mbtn primary" data-close>Close</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const EMBED = /*__AHV_DATA__*/null;
+const PAGE = 500;
+const S = {data:null, tab:null, sort:{}, q:"", colq:{}, page:0, onlyOn:false, hideEmpty:false, colFilters:false, token:null, last:null};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtN = n => (typeof n === "number") ? (Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US",{maximumFractionDigits:2})) : n;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600)}
+
+// ------------------------------------------------------------------ api
+function api(path, opts={}){
+  opts.headers = Object.assign({"X-Token": S.token||"", "Content-Type":"application/json"}, opts.headers||{});
+  return fetch(path, opts).then(async r => { const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); return j; });
+}
+
+// ------------------------------------------------------------------ data
+function setData(d){
+  S.data = d; S.page = 0;
+  const names = d.tabs.map(t=>t.name);
+  if(!S.tab || !names.includes(S.tab)) S.tab = names[0];
+  $("#empty").style.display = "none";
+  $("#toolbar").style.display = "";
+  $("#dot").classList.add("on");
+  const s = d.source||{};
+  $("#connText").innerHTML = `<b>${esc(s.pc_name||s.server||"")}</b> · ${esc(s.server||"")} · API ${esc(s.api||"")} · ${esc(s.collected_at||"")} UTC`;
+  renderTabs(); render();
+}
+function curTab(){ return S.data && S.data.tabs.find(t=>t.name===S.tab); }
+
+function renderTabs(){
+  const nav = $("#tabs"); nav.innerHTML = "";
+  for(const t of S.data.tabs){
+    const b = document.createElement("button");
+    let badge = `<span class="cnt">${t.rows.length.toLocaleString()}</span>`;
+    if(t.name==="vHealth"){ const ci=t.columns.indexOf("Severity"); const c=t.rows.filter(r=>r[ci]==="Critical").length; if(c) badge=`<span class="cnt crit">${c} crit</span><span class="cnt">${t.rows.length}</span>`; }
+    b.innerHTML = `${esc(t.name)} ${badge}`; b.title = t.description||"";
+    if(t.name===S.tab) b.classList.add("active");
+    b.onclick = () => { S.tab=t.name; S.page=0; S.colq={}; renderTabs(); render(); };
+    nav.appendChild(b);
+  }
+}
+
+function filteredRows(t){
+  let rows = t.rows;
+  const pi = t.columns.indexOf("Powerstate");
+  if(S.onlyOn && pi>=0) rows = rows.filter(r => r[pi]==="poweredOn");
+  const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+  if(words.length) rows = rows.filter(r => { const s = r.map(v=>v==null?"":String(v)).join(" \u0001 ").toLowerCase(); return words.every(w=>s.includes(w)); });
+  if(S.colFilters){
+    for(const [ci,qv] of Object.entries(S.colq)){
+      if(!qv) continue; const q = qv.toLowerCase();
+      rows = rows.filter(r => { const v=r[ci]; const s = v==null?"":(v===true?"yes true":v===false?"no false":String(v)).toLowerCase();
+        if(q.startsWith(">")||q.startsWith("<")){ const n=parseFloat(q.slice(1)); const x=parseFloat(v); return !isNaN(n)&&!isNaN(x)&&(q[0]===">"?x>n:x<n); }
+        if(q.startsWith("=")) return s===q.slice(1);
+        if(q.startsWith("!")) return !s.includes(q.slice(1));
+        return s.includes(q); });
+    }
+  }
+  const so = S.sort[t.name];
+  if(so){ const i=so.col, dir=so.dir; rows = rows.slice().sort((a,b)=>{ const x=a[i], y=b[i];
+    if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1;
+    if(typeof x==="number"&&typeof y==="number") return (x-y)*dir;
+    return String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:"base"})*dir; }); }
+  return rows;
+}
+
+function cell(col, v){
+  if(v==null||v==="") return `<td></td>`;
+  if(v===true) return `<td class="b-yes">✓</td>`;
+  if(v===false) return `<td class="b-no">–</td>`;
+  if(col==="Severity") return `<td><span class="pill ${esc(v)}">${esc(v)}</span></td>`;
+  if(col==="Powerstate") return `<td class="${v==="poweredOn"?"ps-on":"ps-off"}">${esc(v)}</td>`;
+  if(typeof v==="number") return `<td class="num">${fmtN(v)}</td>`;
+  if(/UUID$|^UUID$|^VM ID$/.test(col)) return `<td class="uuid" title="${esc(v)}">${esc(v)}</td>`;
+  const s=String(v); return `<td title="${esc(s)}">${esc(s)}</td>`;
+}
+
+function render(){
+  const t = curTab(); if(!t) return;
+  $("#desc").textContent = t.description||"";
+  $("#onlyOnWrap").style.display = t.columns.includes("Powerstate") ? "" : "none";
+  const rows = filteredRows(t);
+  let cols = t.columns.map((c,i)=>i);
+  if(S.hideEmpty) cols = cols.filter(i => rows.some(r => r[i]!=null && r[i]!=="" ));
+  const pages = Math.max(1, Math.ceil(rows.length/PAGE)); if(S.page>=pages) S.page=pages-1;
+  const slice = rows.slice(S.page*PAGE, (S.page+1)*PAGE);
+  const so = S.sort[t.name];
+  let h = "<table><thead><tr>";
+  for(const i of cols){ const arr = so&&so.col===i ? `<span class="arr">${so.dir>0?"▲":"▼"}</span>`:""; h += `<th data-col="${i}">${esc(t.columns[i])}${arr}</th>`; }
+  h += "</tr>";
+  if(S.colFilters){ h += `<tr class="filters">`; for(const i of cols) h += `<th><input size="4" data-cf="${i}" value="${esc(S.colq[i]||"")}" placeholder="filter"></th>`; h += "</tr>"; }
+  h += "</thead><tbody>";
+  for(const r of slice){ h += "<tr>"; for(const i of cols) h += cell(t.columns[i], r[i]); h += "</tr>"; }
+  if(!slice.length) h += `<tr><td colspan="${cols.length}" style="color:var(--muted);padding:18px">No rows${t.rows.length?" match the filter":""}.</td></tr>`;
+  h += "</tbody></table>";
+  const main = $("#main"); const keepScroll = S.last===t.name ? main.scrollLeft : 0; main.innerHTML = h; main.scrollLeft = keepScroll; S.last=t.name;
+  main.querySelectorAll("thead tr:first-child th").forEach(th => th.onclick = () => {
+    const c=+th.dataset.col; const cur=S.sort[t.name]; S.sort[t.name] = cur&&cur.col===c ? (cur.dir>0?{col:c,dir:-1}:null) : {col:c,dir:1}; render(); });
+  main.querySelectorAll("input[data-cf]").forEach(inp => { inp.oninput = () => { S.colq[inp.dataset.cf]=inp.value; S.page=0; const pos=inp.selectionStart; const key=inp.dataset.cf; render(); const n=main.querySelector(`input[data-cf="${key}"]`); if(n){n.focus(); n.setSelectionRange(pos,pos);} }; });
+  $("#pageInfo").textContent = rows.length ? `${(S.page*PAGE+1).toLocaleString()}–${Math.min(rows.length,(S.page+1)*PAGE).toLocaleString()} of ${rows.length.toLocaleString()}${rows.length!==t.rows.length?` (filtered from ${t.rows.length.toLocaleString()})`:""}` : "0 rows";
+  $("#prev").disabled = S.page<=0; $("#next").disabled = S.page>=pages-1;
+  renderSummary(t, rows); renderStatus();
+}
+
+function sumCol(t, rows, name){ const i=t.columns.indexOf(name); if(i<0) return null; return rows.reduce((a,r)=>a+(typeof r[i]==="number"?r[i]:0),0); }
+function renderSummary(t, rows){
+  const el = $("#summary"); let k = [];
+  const tib = mib => (mib/1048576).toFixed(mib>=10485760?0:1)+" TiB";
+  if(t.name==="vInfo"){
+    const pi=t.columns.indexOf("Powerstate"); const on=rows.filter(r=>r[pi]==="poweredOn");
+    k=[["VMs",rows.length.toLocaleString()],["Powered on",on.length.toLocaleString()],["vCPUs (on)",(sumCol(t,on,"CPUs")||0).toLocaleString()],
+       ["Memory (on)",((sumCol(t,on,"Memory")||0)/1024).toLocaleString("en-US",{maximumFractionDigits:0})+" GiB"],
+       ["Provisioned",tib(sumCol(t,rows,"Provisioned MiB")||0)],["In use",tib(sumCol(t,rows,"In Use MiB")||0)]];
+  } else if(t.name==="vHealth"){
+    const si=t.columns.indexOf("Severity"); const c=s=>rows.filter(r=>r[si]===s).length;
+    k=[["Critical",c("Critical"),"crit"],["Warning",c("Warning"),"warn"],["Info",c("Info"),"info"]];
+    const ti=t.columns.indexOf("Message type"); const by={}; rows.forEach(r=>by[r[ti]]=(by[r[ti]]||0)+1);
+    Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,4).forEach(([n,v])=>k.push([n,v]));
+  } else if(t.name==="vHost"){
+    k=[["Hosts",rows.length],["Cores",(sumCol(t,rows,"# Cores")||0).toLocaleString()],["Memory",((sumCol(t,rows,"# Memory")||0)/1024).toLocaleString("en-US",{maximumFractionDigits:0})+" GiB"],
+       ["VMs (on)",(sumCol(t,rows,"# VMs")||0).toLocaleString()],["vCPU:core",((sumCol(t,rows,"# vCPUs")||0)/Math.max(1,sumCol(t,rows,"# Cores")||1)).toFixed(2)]];
+  } else if(t.name==="vContainer"){
+    k=[["Containers",rows.length],["Capacity",tib(sumCol(t,rows,"Capacity MiB")||0)],["In use",tib(sumCol(t,rows,"In Use MiB")||0)],["Provisioned",tib(sumCol(t,rows,"Provisioned MiB")||0)]];
+  }
+  if(!k.length){ el.style.display="none"; return; }
+  el.style.display=""; el.innerHTML = k.map(([l,v,c])=>`<div class="kpi ${c||""}"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+}
+function renderStatus(){
+  const s=(S.data&&S.data.source)||{}; const info=S.data.tabs.find(t=>t.name==="vInfo");
+  const warn=(S.data.errors||[]).length;
+  $("#status").innerHTML = `<span>Server <b>${esc(s.server||"–")}</b></span><span>Prism <b>${esc(s.pc_version||"–")}</b></span><span>API <b>${esc(s.api||"–")}</b></span>`+
+    `<span>VMs <b>${info?info.rows.length.toLocaleString():"–"}</b></span><span>Collected <b>${esc(s.collected_at||"–")} UTC</b> in ${esc(s.duration_s??"–")}s</span>`+
+    (warn?`<span style="color:var(--warn)">⚠ ${warn} collection warning(s), see vHealth</span>`:"")+`<span class="spacer" style="flex:1"></span><span>${esc(S.data.tool||"")}</span>`;
+}
+
+// ------------------------------------------------------------- controls
+$("#q").oninput = e => { S.q=e.target.value; S.page=0; render(); };
+$("#onlyOn").onchange = e => { S.onlyOn=e.target.checked; S.page=0; render(); };
+$("#hideEmpty").onchange = e => { S.hideEmpty=e.target.checked; render(); };
+$("#colFilters").onchange = e => { S.colFilters=e.target.checked; if(!S.colFilters) S.colq={}; render(); };
+$("#prev").onclick = () => { S.page--; render(); $("#main").scrollTop=0; };
+$("#next").onclick = () => { S.page++; render(); $("#main").scrollTop=0; };
+document.addEventListener("keydown", e => { if((e.ctrlKey||e.metaKey) && e.key==="f" && S.data){ e.preventDefault(); $("#q").focus(); } if(e.key==="Escape") document.querySelectorAll(".modal-bg.show").forEach(m=>{ if(m.id!=="mConnect"||!S.connecting) m.classList.remove("show"); }); });
+
+const menu = $("#exportMenu");
+$("#btnExport").onclick = e => { e.stopPropagation(); menu.classList.toggle("open"); };
+document.addEventListener("click", e => { if(!menu.contains(e.target)) menu.classList.remove("open"); });
+menu.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
+  menu.classList.remove("open");
+  if(!S.data){ toast("Nothing to export yet"); return; }
+  const [scope, fmt] = b.dataset.exp.split(":");
+  if(scope==="view") return exportView();
+  const tab = scope==="all" ? "all" : S.tab; const db = $("#dbcols").checked ? "1":"0";
+  const a=document.createElement("a"); a.href=`/api/export?fmt=${fmt}&tab=${encodeURIComponent(tab)}&db=${db}&t=${encodeURIComponent(S.token)}`; a.click();
+  toast("Preparing download…");
+});
+function exportView(){
+  const t=curTab(); const rows=filteredRows(t);
+  const q=v=>{ if(v==null) return ""; const s=String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const csv="﻿"+[t.columns.map(q).join(",")].concat(rows.map(r=>r.map(q).join(","))).join("\r\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download=`AHVTools_${t.name}_filtered.csv`; a.click(); toast(`Exported ${rows.length} rows`);
+}
+
+// modal plumbing
+function openM(id){ $(id).classList.add("show"); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".modal-bg").classList.remove("show"));
+$("#btnHelp").onclick = () => openM("#mHelp");
+
+// --------------------------------------------------------------- connect
+const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("ahvtools.conn")||"{}"); }catch(e){ return {}; } })();
+for(const [k,id] of [["server","#cServer"],["user","#cUser"],["api","#cApi"],["timeout","#cTimeout"]]) if(saved[k]) $(id).value=saved[k];
+for(const [k,id] of [["verify","#cVerify"],["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
+$("#btnConnect").onclick = () => { $("#cErr").style.display="none"; openM("#mConnect"); setTimeout(()=>($("#cServer").value?$("#cPass"):$("#cServer")).focus(),50); };
+$("#mConnect").addEventListener("keydown", e => { if(e.key==="Enter") $("#cGo").click(); });
+let lastParams=null;
+$("#cGo").onclick = () => {
+  const p = {server:$("#cServer").value.trim(), user:$("#cUser").value.trim(), password:$("#cPass").value, apikey:$("#cKey").value.trim(),
+             api:$("#cApi").value, timeout:+$("#cTimeout").value||60, verify:$("#cVerify").checked, nostats:$("#cNoStats").checked,
+             exclude_annotations:$("#cExAnnot").checked, exclude_tags:$("#cExTags").checked};
+  if(!p.server){ $("#cErr").textContent="Enter the Prism Central address."; $("#cErr").style.display="block"; return; }
+  if(!p.apikey && !p.user){ $("#cErr").textContent="Enter a user name and password, or an API key."; $("#cErr").style.display="block"; return; }
+  try{ const {password, apikey, ...keep} = p; localStorage.setItem("ahvtools.conn", JSON.stringify(keep)); }catch(e){}
+  lastParams = p; startCollect(p);
+};
+$("#btnRefresh").onclick = () => { if(lastParams) { openM("#mConnect"); startCollect(lastParams); } else $("#btnConnect").click(); };
+function startCollect(p){
+  S.connecting=true; $("#cGo").disabled=true; $("#cErr").style.display="none"; const log=$("#cLog"); log.style.display="block"; log.textContent="Starting…\n";
+  api("/api/connect",{method:"POST",body:JSON.stringify(p)}).then(poll).catch(e=>fail(e.message));
+}
+function poll(){
+  api("/api/status").then(st => {
+    $("#cLog").textContent = st.log.join("\n"); $("#cLog").scrollTop=1e9;
+    if(st.error) return fail(st.error);
+    if(st.running) return setTimeout(poll, 400);
+    S.connecting=false; $("#cGo").disabled=false;
+    return api("/api/data").then(d => { setData(d); $("#mConnect").classList.remove("show"); toast(`Collected ${d.tabs.find(t=>t.name==="vInfo").rows.length} VMs`); });
+  }).catch(e=>fail(e.message));
+}
+function fail(msg){ S.connecting=false; $("#cGo").disabled=false; const e=$("#cErr"); e.textContent=msg; e.style.display="block"; }
+
+// ----------------------------------------------------------- preferences
+const PREF_LABELS = {snapshot_age_days:"Snapshot / recovery point older than (days)", container_free_pct:"Container free space below (%)",
+  vcpu_per_core_max:"vCPU : pCore ratio above", host_cpu_usage_pct:"Host CPU usage above (%)", host_mem_usage_pct:"Host memory usage above (%)",
+  vm_cpu_usage_pct:"VM CPU usage above (%)", check_ngt:"Check NGT installed / current / reachable", check_cdrom:"Flag mounted ISOs",
+  check_disconnected_nic:"Flag disconnected / missing NICs", check_unprotected:"Flag unprotected powered-on VMs", check_n_plus_one:"Check N+1 memory capacity",
+  check_legacy_bios:"Flag legacy BIOS VMs", check_ntp_dns:"Check NTP / DNS configuration", check_versions:"Check mixed AOS / AHV versions",
+  check_duplicate_names:"Flag duplicate VM names", check_affinity:"Flag non-migratable VMs (pinning, passthrough)", include_powered_off_in_ratios:"Count powered-off VMs in vCPU ratios"};
+let prefDefaults={};
+$("#btnPrefs").onclick = () => api("/api/prefs").then(r => { prefDefaults=r.defaults; fillPrefs(r.prefs); openM("#mPrefs"); }).catch(e=>toast(e.message));
+function fillPrefs(p){
+  $("#prefGrid").innerHTML = Object.keys(prefDefaults).map(k => { const v=p[k]; const lab=esc(PREF_LABELS[k]||k);
+    return typeof prefDefaults[k]==="boolean" ? `<div class="k">${lab}</div><div><input type="checkbox" data-pref="${k}" ${v?"checked":""}></div>`
+      : `<div class="k">${lab}</div><div><input type="number" step="any" data-pref="${k}" value="${esc(v)}"></div>`; }).join("");
+}
+$("#pDefaults").onclick = () => fillPrefs(prefDefaults);
+$("#pSave").onclick = () => { const out={}; document.querySelectorAll("[data-pref]").forEach(i => out[i.dataset.pref] = i.type==="checkbox"?i.checked:parseFloat(i.value));
+  api("/api/prefs",{method:"POST",body:JSON.stringify({prefs:out})}).then(()=> S.data ? api("/api/data").then(setData) : null)
+    .then(()=>{ $("#mPrefs").classList.remove("show"); toast("Preferences saved – vHealth recalculated"); }).catch(e=>toast(e.message)); };
+
+// --------------------------------------------------------- static / file
+function loadFromText(txt){
+  let d=null;
+  try{ d=JSON.parse(txt); }catch(e){ const m=txt.match(/const EMBED = (\{[\s\S]*?\});\nconst PAGE/); if(m) d=JSON.parse(m[1].replace(/<\\\//g,"</")); }
+  if(!d||!d.tabs) throw new Error("Not an AHVTools JSON/HTML export");
+  setData(d); toast("Loaded "+d.tabs.length+" tabs");
+}
+$("#fileOpen").onchange = e => { const f=e.target.files[0]; if(!f) return; f.text().then(loadFromText).catch(err=>toast(err.message)); };
+
+// ------------------------------------------------------------------ boot
+if(EMBED){
+  document.body.classList.add("static"); $("#ver").textContent = EMBED.tool ? EMBED.tool.replace("AHVTools ","v") : "";
+  setData(EMBED);
+} else if(location.protocol.startsWith("http")){
+  const m = location.hash.match(/t=([^&]+)/); S.token = m ? decodeURIComponent(m[1]) : sessionStorage.getItem("ahvtools.token");
+  if(S.token) sessionStorage.setItem("ahvtools.token", S.token);
+  api("/api/status").then(st => { $("#ver").textContent="v"+st.version; if(st.has_data) return api("/api/data").then(setData); $("#btnConnect").click(); })
+    .catch(e => { $("#emptyMsg").textContent = e.message; });
+} else {
+  document.body.classList.add("static"); $("#emptyMsg").textContent = "Open an AHVTools JSON or HTML export.";
+}
+</script>
+</body>
+</html>

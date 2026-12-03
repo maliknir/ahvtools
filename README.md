@@ -1,0 +1,196 @@
+# AHVTools
+
+RVTools-style inventory, export and health checks for **Nutanix AHV**.
+
+AHVTools connects read-only to **Prism Central** (v4 REST APIs, with v3 fallback) or to a standalone **Prism Element** (v2). It collects VMs, disks, NICs, hosts, clusters, storage containers, networks, images, volume groups, recovery points and protection policies. You can browse the results in a tabbed grid or export them to Excel, CSV, HTML or JSON. The tabs, command-line switches and helper utilities deliberately mirror RVTools, so VMware admins feel at home and existing scheduled scripts port with small edits.
+
+```
+ahvtools                                   # opens the GUI (like double-clicking RVTools.exe)
+ahvtools -s pc.lab.local -u admin -p *** -c ExportAll2xlsx -d C:\Exports
+```
+
+---
+
+## Install
+
+```bash
+pip install .                 # Python 3.9+; installs the `ahvtools` command
+python build_exe.py           # optional: single-file AHVTools.exe / binary (needs pip install .[build])
+```
+
+**Prebuilt executables:** push this folder to a GitHub repo and run the *build-executables* workflow (Actions tab), or push a tag such as `v1.0.0`. GitHub then builds `AHVTools-windows-x64.exe`, `AHVTools-macos-arm64` and `AHVTools-linux-x64`, runs the tests on each OS, and attaches the files to the release. The executable needs no Python. Double-click it to open the GUI, or run it with arguments to use the CLI.
+
+Dependencies: `requests`, `openpyxl`, `cryptography`.
+
+**Permissions:** a **Prism Viewer** account is enough, since the tool only reads. On pc.2024.3+ you can use a service account with an **API key** instead of a password (`-apikey` / `-passthroughAuth`).
+
+---
+
+## Tabs (RVTools → AHVTools)
+
+| AHVTools | RVTools equivalent | Content |
+|---|---|---|
+| **vInfo** | vInfo | One row per VM: power state, vCPU/memory, provisioned and in-use storage, IPs, networks, firmware/Secure Boot/vTPM, project, owner, categories, protection, cluster/host, OS |
+| **vCPU** | vCPU | Sockets × cores × threads, live CPU %, vNUMA, hard pinning, CPU passthrough |
+| **vMemory** | vMemory | Size, memory overcommit, live memory %, consumed |
+| **vDisk** | vDisk | One row per vDisk: capacity, bus/index, storage container, source image, volume group |
+| **vPartition** | vPartition | Capacity vs. consumed per VM (*storage layer*, see notes) |
+| **vNetwork** | vNetwork | One row per vNIC: subnet, VLAN, virtual switch, MAC, IPs, connected |
+| **vCD** | vCD | CD-ROM devices and mounted ISOs |
+| **vGPU** | – | vGPU / passthrough GPUs per VM |
+| **vSnapshot** | vSnapshot | Recovery points (PC) or VM snapshots (PE), with age |
+| **vNGT** | vTools | Nutanix Guest Tools: installed, version, upgradeable, comms link, VSS |
+| **vCategory** | (tags) | Category key:value per VM |
+| **vCluster** | vCluster | Hosts, cores, memory, vCPU:core, N+1 memory headroom, storage, RF/FT, AOS/AHV versions, NTP/DNS |
+| **vHost** | vHost | Hardware, CPU/memory, live usage, VM density, vCPUs per core, AHV version, CVM/IPMI IPs, serials |
+| **vNIC** | vNIC | Physical host NICs: speed, link, driver/firmware, upstream switch/port |
+| **vSwitch** | vSwitch / dvSwitch | AHV virtual switches: bond mode, MTU, uplinks |
+| **vSubnet** | vPort / dvPort | Subnets: VLAN, CIDR, IPAM pools, VPC, number of VM NICs |
+| **vContainer** | vDatastore | Capacity, provisioned, in use, free %, RF, compression/dedup/EC |
+| **vVolumeGroup** | vMultiPath / RDM | Volume groups, size, attachments |
+| **vImage** | vFileInfo | Image library and how many disks/CD-ROMs use each image |
+| **vProtection** | – | Protection policies, RPO, categories, number of VMs |
+| **vHealth** | vHealth | Health-check findings (see below) |
+| **vSource** | vSource | Connection and collection metadata |
+| **vMetaData** (xlsx) | vMetaData | Tool version, timestamps, collection warnings |
+
+**Compatibility by design:** wherever a concept maps, columns keep RVTools' exact names (`VM`, `Powerstate`, `Template`, `CPUs`, `Memory`, `Provisioned MiB`, `In Use MiB`, `OS according to the configuration file`, `VM UUID`, `Capacity MiB`, `Consumed MiB`, `Size MiB`, `Reservation`, `Datacenter`, `Cluster`, `Host`, `# Cores`, `vCPUs per Core` …). That means tools that already import RVTools workbooks (sizing tools, Azure Migrate's RVTools import, rvcrunch, in-house scripts) can usually read AHVTools exports unchanged. `Datacenter` holds the Prism Central name (override it with `-dc`).
+
+---
+
+## vHealth checks
+
+| Check | Default |
+|---|---|
+| Recovery points / snapshots older than N days | 14 days |
+| Storage container free space below X % | 20 % (critical below 10 %) |
+| vCPU : physical core ratio per host above X | 4.0 |
+| Host CPU / memory usage above X % | 85 % / 90 % |
+| VM CPU usage above X % | 90 % |
+| **N+1 memory**: powered-on VM memory larger than cluster memory minus the biggest host | on |
+| Fault tolerance current < desired | on |
+| NGT not installed / outdated / comms link down (powered-on VMs) | on |
+| ISO left mounted in a CD-ROM | on |
+| Disconnected or missing vNIC | on |
+| Powered-on VM with no protection policy and no recovery points | on |
+| Non-migratable VMs (vCPU hard pinning, CPU or GPU passthrough), memory overcommit | on |
+| Hosts in maintenance / degraded | on |
+| Mixed AHV versions in a cluster, mixed AOS versions across clusters | on |
+| Missing NTP/DNS, NTP inconsistent across clusters | on |
+| Duplicate VM names, orphaned volume groups | on |
+| Legacy BIOS VMs | off |
+| Any collection step that failed (shown as Info, so gaps are visible) | always |
+
+Thresholds live in `~/.ahvtools/preferences.json` (`%APPDATA%\AHVTools\` on Windows). Edit them in the GUI under **Preferences**, or pass a file with `-prefs`.
+
+---
+
+## GUI
+
+`ahvtools` (no arguments) or `ahvtools gui` starts a local web UI on `127.0.0.1` and opens your browser. It provides:
+
+* Connect dialog (server, user/password **or** API key, API selection, TLS verification, exclude annotations/categories, skip stats)
+* A tab strip like RVTools, with row counts and a critical-findings badge on vHealth
+* Sortable columns, a global filter, optional per-column filters (`>8`, `<50`, `=value`, `!text`), *Powered on only*, *Hide empty columns*
+* Summary tiles on vInfo / vHost / vContainer / vHealth
+* **Export** menu: all tabs → xlsx / csv (zip) / html / json; active tab → xlsx / csv; filtered view → csv; DB column names
+* **Preferences** for health thresholds; vHealth is recalculated immediately
+* **Refresh** to re-collect with the same settings
+
+Each session gets a random token, so other local users or web pages can't drive the GUI. Use `-host 0.0.0.0` only if you really want it reachable from other machines.
+
+The **HTML export** is a self-contained offline copy of the same viewer. You can email it or open it from a share, with no install needed.
+
+---
+
+## Command line (RVTools-compatible)
+
+```
+ahvtools -s <server[:port]> (-u <user> -p <password|token> | -apikey <key> | -passthroughAuth)
+         [-c <command>] [-d <dir>] [-f <file>] [options]
+```
+
+| Switch | Meaning | RVTools |
+|---|---|---|
+| `-s` | Prism Central / Prism Element FQDN or IP (port 9440 assumed) | same |
+| `-u` `-p` | user / password. `-p` also accepts a token from `ahvtools encrypt`. If `-p` is omitted: `AHVTOOLS_PASSWORD` or a prompt | same |
+| `-passthroughAuth` | use the API key in `AHVTOOLS_API_KEY` (no secret on the command line) | Windows SSO |
+| `-apikey` | PC service-account API key | – |
+| `-c` | `ExportAll2xlsx` (default), `ExportAll2csv`, `ExportAll2html`, `ExportAll2json`, `Export<Tab>2xlsx`, `Export<Tab>2csv`, … | same pattern |
+| `-d` `-f` | output directory / file name (csv: one `AHVTools_tab<Tab>.csv` per tab) | same |
+| `-ExcludeCustomAnnotations` | drop VM descriptions (Annotation columns) | same |
+| `-ExcludeTags` | drop categories (Categories column, vCategory tab) | same |
+| `-DBColumnNames` | `vm_uuid` instead of `VM UUID`, for database loads | same |
+| `-GetFileInfo` | accepted for compatibility (vImage is always filled) | same |
+| `-api auto\|v4\|v3\|v2` | force an API generation | – |
+| `-NoStats` | skip live usage stats (faster on very large estates) | – |
+| `-VerifySSL`, `-CACert <pem>` | verify the Prism certificate (off by default because most Prism certs are self-signed) | – |
+| `-prefs <json>` | health-check thresholds | – |
+| `-dc <name>` | value for the Datacenter column | – |
+| `-timeout`, `-quiet`, `-debug` | | – |
+
+Switches are case-insensitive, and an en dash pasted from documentation (`–u`) is accepted. Exit codes: `0` OK, `1` connection/auth error, `2` usage error.
+
+### Helper utilities (equivalents of the RVTools helper programs)
+
+```bash
+ahvtools encrypt                                      # RVToolsPasswordEncryption: machine+user-bound token
+ahvtools merge -input "a.xlsx;b.xlsx" -output all.xlsx   # RVToolsMergeExcelFiles (adds a 'Source file' column)
+ahvtools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom ahv@corp -Attachment all.xlsx   # RVToolsSendMail
+ahvtools mock -api v4 -port 9440                      # demo Prism (admin / nutanix/4u, or API key demo-key)
+```
+
+### Scheduling
+
+Windows (PowerShell + Task Scheduler), several Prism Centrals merged into one file and mailed:
+
+```powershell
+$tok  = "_AHVPWD1:...."            # from: ahvtools encrypt   (only works on this machine / user)
+$out  = "D:\Exports\$(Get-Date -f yyyyMMdd)"
+foreach ($pc in "pc-tlv.corp","pc-hfa.corp") {
+  ahvtools -s $pc -u svc_ahvtools -p $tok -c ExportAll2xlsx -d $out -f "$pc.xlsx" -quiet
+}
+ahvtools merge -input ((Get-ChildItem $out\*.xlsx).FullName -join ';') -output "$out\all.xlsx"
+ahvtools sendmail -SMTPserver smtp.corp -Mailto "infra@corp" -Mailfrom "ahvtools@corp" -Attachment "$out\all.xlsx"
+```
+
+Linux cron:
+
+```cron
+15 6 * * 1-5  AHVTOOLS_API_KEY=xxxx /usr/local/bin/ahvtools -s pc.lab -passthroughAuth -c ExportAll2xlsx -d /srv/exports -quiet
+```
+
+---
+
+## How the data is collected
+
+| Data | Prism Central v4 (default) | PC v3 fallback | Prism Element v2 |
+|---|---|---|---|
+| Clusters, hosts, storage containers | `clustermgmt/v4.0` | `v3 clusters/hosts`, groups API | `v2.0 cluster/hosts/storage_containers` |
+| VMs (disks, NICs, CD-ROMs, GPUs, NGT, boot, vTPM) | `vmm/v4.0/ahv/config/vms` | `v3 vms/list` | `v2.0 vms` + `v1 vms` (NGT/stats) |
+| Subnets, virtual switches | `networking/v4.0` | `v3 subnets` (no vSwitch) | `v2.0 networks` |
+| Host NICs | `clustermgmt …/hosts/{id}/host-nics` | – | `v2.0 hosts/{id}/host_nics` |
+| Categories, images, VGs | `prism/v4.0`, `vmm/v4.0/content`, `volumes/v4.0` | v3 | v2.0 (no categories) |
+| Recovery points, protection policies | `dataprotection/v4.0`, `datapolicies/v4.0` | `v3 vm_recovery_points`, `protection_rules` | `v2.0 snapshots` |
+| Live usage (CPU %, memory %, used bytes, IOPS) | v3 **groups** API | groups API | stats in v2/v1 payloads |
+| Project / owner | v3 VM metadata (enrichment) | v3 | – |
+
+`-api auto` probes v4, then v3, then v2. All requests are GETs except v3 list/groups POSTs, which are read-only queries. If one endpoint fails (for example a permission or version gap), the rest of the export continues, and the failure is shown in vHealth and vMetaData.
+
+---
+
+## Notes and limits
+
+* **vPartition** shows *storage-layer* consumption (bytes the VM has written, `controller_user_bytes`), not in-guest file-system usage. AHV doesn't expose guest partitions through its APIs. For sizing this is usually the number you want anyway.
+* **Guest OS** comes from NGT. VMs without NGT have an empty OS column, because AHV has no "configured OS" field like vSphere.
+* **Template** is always `False`: PC VM templates are a separate object type and aren't listed as VMs.
+* Live stats are point-in-time, the same kind of "quick stats" RVTools shows, not averages or peaks over time.
+* v4 field names differ slightly across PC minor versions. The collector reads them defensively and has been tested against the built-in mock, not yet against every PC release.
+
+## Development
+
+```bash
+pip install .[test]
+pytest -q                      # runs v4, v3 and v2 collectors end-to-end against the mock Prism
+ahvtools mock &                # then: ahvtools -s 127.0.0.1 -u admin -p nutanix/4u
+```
