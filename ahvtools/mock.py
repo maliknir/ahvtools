@@ -184,7 +184,8 @@ def build_world(num_vms: int = 240, num_clusters: int = 3, seed: int = 42) -> di
         if v["policy"] and rnd.random() < 0.6:
             for k in range(rnd.randint(1, 3)):
                 age = rnd.choice([0, 1, 2, 3, 6, 20, 45, 120])
-                rps.append({"uuid": _u(rnd), "name": f"{v['name']}-rp-{k}", "vm": v["uuid"],
+                # policy-created recovery points have no name on real systems; only manual ones do
+                rps.append({"uuid": _u(rnd), "name": f"{v['name']}-manual" if k == 2 else "", "vm": v["uuid"],
                             "created": now - dt.timedelta(days=age, hours=rnd.randint(0, 23)),
                             "expires": now + dt.timedelta(days=7), "type": rnd.choice(["CRASH_CONSISTENT", "APPLICATION_CONSISTENT"])})
     pds, pd_snaps = [], []

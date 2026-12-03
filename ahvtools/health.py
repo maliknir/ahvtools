@@ -11,6 +11,8 @@ import datetime as dt
 from collections import Counter, defaultdict
 
 SEV_ORDER = {"Critical": 0, "Warning": 1, "Info": 2}
+KIND_NAMES = {"Recovery point (EC)": ("EC recovery point", "EC recovery points"),
+              "PD snapshot": ("PD snapshot", "PD snapshots"), "VM snapshot": ("VM snapshot", "VM snapshots")}
 
 
 def _on(vm: dict) -> bool:
@@ -28,14 +30,31 @@ def run_checks(inv: dict, prefs: dict) -> list[dict]:
     vms = inv["vms"]
 
     # ------------------------------------------------------------ snapshots
+    # One finding per VM and snapshot type (not one per snapshot), naming each old snapshot by
+    # name if it has one, else by creation time, plus its ID - policy-created recovery points are unnamed.
     limit = prefs["snapshot_age_days"]
+    old = defaultdict(list)
     for r in inv["recovery_points"]:
         if r.get("created") and (now - r["created"]).days > limit and r.get("type") != "REPLICA":
-            rec = r.get("reclaimable_bytes")
-            extra = f"; deleting it frees ~{rec / 2**30:.1f} GiB" if rec else ""
-            add(r["vm_name"] or r["name"],
-                f"{r.get('kind') or 'Snapshot'} '{r['name']}' is {(now - r['created']).days} days old (> {limit}){extra}",
-                "Old snapshot", "Warning", "VM", r.get("cluster_name", ""))
+            owner = r.get("vm_name") or (f"VM {r['vm_uuid'][:8]}" if r.get("vm_uuid") else "(unknown VM)")
+            old[(owner, r.get("kind") or "Snapshot", r.get("cluster_name", ""))].append(r)
+    for (owner, kind, cluster), items in sorted(old.items(), key=lambda kv: kv[0]):
+        items.sort(key=lambda r: r["created"])
+        seen, reclaim, labels = set(), 0, []
+        for r in items:
+            sid = r.get("snapshot_id") or r.get("uuid") or ""
+            label = r.get("name") or f"{r['created']:%Y-%m-%d %H:%M}"
+            labels.append(f"{label} (ID {sid})" if sid else label)
+            if sid not in seen and r.get("reclaimable_bytes"):
+                reclaim += r["reclaimable_bytes"]
+                seen.add(sid)
+        oldest = (now - items[0]["created"]).days
+        one, many = KIND_NAMES.get(kind, (kind, kind + "s"))
+        what = f"{len(items)} {many}" if len(items) > 1 else f"1 {one}"
+        shown = ", ".join(labels[:5]) + (f" and {len(labels) - 5} more" if len(labels) > 5 else "")
+        extra = f"; deleting frees ~{reclaim / 2**30:.1f} GiB" if reclaim else ""
+        add(owner, f"{what} older than {limit} days (oldest {oldest} days): {shown}{extra}",
+            "Old snapshot", "Warning", "VM", cluster)
 
     # ------------------------------------------------------------------ NGT
     if prefs["check_ngt"]:

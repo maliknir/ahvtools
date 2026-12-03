@@ -130,3 +130,19 @@ def test_policy_membership_from_categories():
     derive_policy_membership(inv)
     assert a["protection_policy"] == "Gold" and a["protection_type"] == "RULE_PROTECTED"
     assert b["protection_policy"] == ""
+
+
+def test_old_snapshot_findings_identify_the_snapshot(pc, tmp_path):
+    """Round 2: policy recovery points are unnamed - findings must still say which VM and which RP (by ID)."""
+    api, server = pc
+    t = _export(server, tmp_path)
+    old = [r for r in t["vHealth"] if r["Message type"] == "Old snapshot"]
+    assert old
+    for r in old:
+        assert "''" not in r["Message"] and "(ID " in r["Message"]
+        assert r["Name"] and not r["Name"].startswith("(unknown")
+    # grouped: at most one finding per VM and snapshot type
+    keys = [(r["Name"], r["Message"].split(" older than")[0].split(" ", 1)[1]) for r in old]
+    assert len(keys) == len(set(keys))
+    ids = {r["Snapshot ID"] for r in t["vSnapshot"]}
+    assert any(i and i in r["Message"] for r in old for i in ids)  # IDs match vSnapshot

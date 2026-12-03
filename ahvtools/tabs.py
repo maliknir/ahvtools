@@ -319,7 +319,7 @@ def build_tabs(inv: dict, health_rows: list[dict] | None = None, exclude_annotat
         ("VM", lambda r: r["vm_name"] or (f"(VM {r['vm_uuid'][:8]}… not in inventory)" if r["vm_uuid"] else None)),
         ("Powerstate", lambda r: powerstate({"power_state": r["power_state"]}) if r["power_state"] else None),
         ("Snapshot type", lambda r: r.get("kind")),
-        ("Name", lambda r: r["name"]),
+        ("Name", lambda r: r["name"] or "(unnamed)"),
         ("Protection domain / policy", lambda r: r.get("group")),
         ("Date / time", lambda r: r["created"]),
         ("Age (days)", lambda r: (now - r["created"]).days if r["created"] else None),
