@@ -1,10 +1,12 @@
 """Build a single-file executable (AHVTools.exe on Windows) with PyInstaller.
 
-    pip install .[build]
+    pip install --require-hashes --no-deps -r requirements/ci.lock
+    pip install --no-deps --no-build-isolation .
     python build_exe.py
 
 Run it on the target OS: PyInstaller does not cross-compile. Double-clicking the
 result opens the GUI; with arguments it behaves exactly like the `ahvtools` CLI.
+CI (.github/workflows/build.yml) uses this same script.
 """
 
 import os
@@ -18,7 +20,12 @@ PyInstaller.__main__.run([
     "--name", "AHVTools",
     "--onefile",
     "--console",
+    "--clean",
+    "--noconfirm",
     "--add-data", f"ahvtools/gui/viewer.html{SEP}ahvtools/gui",
     "--collect-submodules", "ahvtools",
     "--hidden-import", "cryptography.fernet",
+    # keyring discovers its OS backends through package entry points and submodules
+    "--collect-submodules", "keyring",
+    "--copy-metadata", "keyring",
 ])

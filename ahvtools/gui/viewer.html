@@ -160,7 +160,7 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
   <h3>Connect to Prism</h3>
   <div class="sub">Prism Central (v4 / v3 APIs) or a standalone Prism Element (v2). Read-only: a Prism Viewer account is enough.</div>
   <div class="body">
-    <div class="field"><label>Server</label><input id="cServer" placeholder="pc.example.local  or  10.0.0.50:9440" autocomplete="url"></div>
+    <div class="field"><label>Server</label><input id="cServer" list="storedServers" placeholder="pc.example.local  or  10.0.0.50:9440" autocomplete="url"><datalist id="storedServers"></datalist></div>
     <div class="row2">
       <div class="field"><label>User name</label><input id="cUser" placeholder="admin" autocomplete="username"></div>
       <div class="field"><label>Password</label><input id="cPass" type="password" autocomplete="current-password"></div>
@@ -176,7 +176,9 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
       <label class="chk"><input type="checkbox" id="cNoStats"> Skip live usage stats</label>
       <label class="chk"><input type="checkbox" id="cExAnnot"> Exclude annotations</label>
       <label class="chk"><input type="checkbox" id="cExTags"> Exclude categories</label>
+      <label class="chk" id="cRememberWrap" title="Saved only after a successful login, in Windows Credential Manager / macOS Keychain / Linux Secret Service"><input type="checkbox" id="cRemember"> Remember in OS credential store</label>
     </div>
+    <div class="sub" id="cStored" style="padding:2px 0 0;display:none"></div>
     <div class="log" id="cLog"></div>
     <div class="err" id="cErr"></div>
   </div>
@@ -381,15 +383,30 @@ for(const [k,id] of [["server","#cServer"],["user","#cUser"],["api","#cApi"],["t
 for(const [k,id] of [["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
 $("#cVerify").checked = saved.verify !== false;  // secure by default
 $("#cVerify").onchange = e => { if(!e.target.checked) toast("Certificate checks off: use only on trusted lab networks"); };
-$("#btnConnect").onclick = () => { $("#cErr").style.display="none"; openM("#mConnect"); setTimeout(()=>($("#cServer").value?$("#cPass"):$("#cServer")).focus(),50); };
+let CREDS = {available:false, items:[]};
+const normSrv = s => s.trim().toLowerCase().replace(/^https?:\/\//,"").split("/")[0].replace(/:9440$/,"");
+const storedFor = srv => CREDS.items.filter(e => e.server === normSrv(srv||""));
+function loadCreds(){
+  return api("/api/creds").then(c => { CREDS=c;
+    $("#storedServers").innerHTML = [...new Set(c.items.map(e=>e.server))].map(x=>`<option value="${esc(x)}">`).join("");
+    $("#cRememberWrap").style.display = c.available ? "" : "none"; showStored(); }).catch(()=>{});
+}
+function showStored(){
+  const st = storedFor($("#cServer").value); const el=$("#cStored");
+  if(!st.length){ el.style.display="none"; $("#cPass").placeholder=""; return; }
+  el.style.display=""; el.textContent = "Stored for this server: " + st.map(e=>e.kind==="apikey"?"API key":e.user).join(", ") + ". Leave the password (or everything) empty to use it.";
+  $("#cPass").placeholder = st.some(e=>e.kind==="password") ? "(stored)" : "";
+}
+$("#cServer").addEventListener("input", showStored);
+$("#btnConnect").onclick = () => { $("#cErr").style.display="none"; loadCreds(); openM("#mConnect"); setTimeout(()=>($("#cServer").value?$("#cPass"):$("#cServer")).focus(),50); };
 $("#mConnect").addEventListener("keydown", e => { if(e.key==="Enter") $("#cGo").click(); });
 let lastParams=null;
 $("#cGo").onclick = () => {
   const p = {server:$("#cServer").value.trim(), user:$("#cUser").value.trim(), password:$("#cPass").value, apikey:$("#cKey").value.trim(),
              api:$("#cApi").value, timeout:+$("#cTimeout").value||60, verify:$("#cVerify").checked, nostats:$("#cNoStats").checked,
-             exclude_annotations:$("#cExAnnot").checked, exclude_tags:$("#cExTags").checked};
+             exclude_annotations:$("#cExAnnot").checked, exclude_tags:$("#cExTags").checked, remember:$("#cRemember").checked};
   if(!p.server){ $("#cErr").textContent="Enter the Prism Central address."; $("#cErr").style.display="block"; return; }
-  if(!p.apikey && !p.user){ $("#cErr").textContent="Enter a user name and password, or an API key."; $("#cErr").style.display="block"; return; }
+  if(!p.apikey && !p.user && !storedFor(p.server).some(e=>e.kind==="apikey")){ $("#cErr").textContent="Enter a user name and password, or an API key."; $("#cErr").style.display="block"; return; }
   try{ const {password, apikey, ...keep} = p; localStorage.setItem("ahvtools.conn", JSON.stringify(keep)); }catch(e){}
   lastParams = p; startCollect(p);
 };

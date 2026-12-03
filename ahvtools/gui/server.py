@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import sys
 import tempfile
 import threading
 import traceback
@@ -25,7 +26,7 @@ from ..health import run_checks
 from ..prefs import DEFAULTS
 from ..prefs import load as load_prefs
 from ..prefs import save as save_prefs
-from ..secret import decrypt
+from ..secret import SecretError, cred_get, cred_list, cred_set, decrypt, store_available
 from ..tabs import build_tabs
 
 
@@ -48,19 +49,43 @@ def _collect_job(state: State, params: dict) -> None:
         with state.lock:
             state.job["log"].append(msg)
     try:
-        pwd = decrypt(params.get("password") or "")
+        server = params["server"]
+        user = (params.get("user") or "").strip() or None
+        typed_pwd = params.get("password") or ""
         key = (params.get("apikey") or "").strip() or None
-        client = PrismClient(params["server"], params.get("user") or None, pwd, key,
+        pwd = decrypt(typed_pwd) if typed_pwd else None
+        if not key and not user:
+            key = cred_get(server, None, apikey=True)
+            if not key:
+                raise ValueError("Enter a user name and password or an API key - nothing is stored for this server")
+            progress("Using the API key stored in the OS credential store")
+        if user and not key and pwd is None:
+            pwd = cred_get(server, user)
+            if pwd is None:
+                raise ValueError(f"No password entered and none stored for {user}@{server}")
+            progress("Using the password stored in the OS credential store")
+        client = PrismClient(server, user, pwd or "", key,
                              verify_ssl=(params.get("cacert") or True) if params.get("verify", True) else False, timeout=int(params.get("timeout") or 60),
                              progress=progress)
         inv = collect(client, api=params.get("api") or "auto", with_stats=not params.get("nostats"))
+        if params.get("remember"):
+            # only after a successful login, so a mistyped password is never stored
+            try:
+                if (params.get("apikey") or "").strip():
+                    cred_set(server, None, params["apikey"].strip(), apikey=True)
+                    progress("API key saved to the OS credential store")
+                elif typed_pwd and user:
+                    cred_set(server, user, decrypt(typed_pwd))
+                    progress("Password saved to the OS credential store")
+            except SecretError as exc:
+                progress(f"Could not save credentials: {exc}")
         with state.lock:
             state.inventory = inv
             state.options = {"exclude_annotations": bool(params.get("exclude_annotations")),
                              "exclude_tags": bool(params.get("exclude_tags"))}
             state.rebuild()
             state.job.update(running=False, done=True)
-    except ApiError as exc:
+    except (ApiError, SecretError, ValueError) as exc:
         with state.lock:
             state.job.update(running=False, error=str(exc))
     except Exception as exc:  # noqa: BLE001
@@ -69,12 +94,39 @@ def _collect_job(state: State, params: dict) -> None:
             state.job["log"].append(traceback.format_exc(limit=3))
 
 
-def make_handler(state: State, token: str):
+SECURITY_HEADERS = {
+    # the viewer is a single self-contained page: no third-party origins at all
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                               "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                               "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",  # download URLs carry the session token
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None, tls: bool = False):
     class H(BaseHTTPRequestHandler):
         server_version = f"{TOOL_NAME}/{__version__}"
+        sys_version = ""
 
         def log_message(self, *a):
             pass
+
+        def end_headers(self):
+            for k, v in SECURITY_HEADERS.items():
+                self.send_header(k, v)
+            if tls:
+                self.send_header("Strict-Transport-Security", "max-age=86400")
+            super().end_headers()
+
+        def _host_ok(self) -> bool:
+            """Block DNS-rebinding: a hostile site's hostname resolving to 127.0.0.1 must not reach us."""
+            if not allowed_hosts:
+                return True
+            return (self.headers.get("Host") or "").lower() in allowed_hosts
 
         def _json(self, code, obj):
             body = json.dumps(obj, default=str).encode()
@@ -89,6 +141,8 @@ def make_handler(state: State, token: str):
             return secrets.compare_digest(self.headers.get("X-Token", "") or q.get("t", ""), token)
 
         def do_GET(self):  # noqa: N802
+            if not self._host_ok():
+                return self._json(421, {"error": "unexpected Host header"})
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if u.path in ("/", "/index.html"):
@@ -112,17 +166,29 @@ def make_handler(state: State, token: str):
                     return self._json(200, tabs_payload(state.tabs, state.inventory["source"], state.inventory["errors"]))
             if u.path == "/api/prefs":
                 return self._json(200, {"prefs": state.prefs, "defaults": DEFAULTS})
+            if u.path == "/api/creds":
+                ok, info = store_available()
+                return self._json(200, {"available": ok, "store": info, "items": cred_list()})
             if u.path == "/api/export":
                 return self._export(q)
             return self._json(404, {"error": "not found"})
 
         def do_POST(self):  # noqa: N802
+            if not self._host_ok():
+                return self._json(421, {"error": "unexpected Host header"})
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if not self._authed(q):
                 return self._json(403, {"error": "bad token"})
             n = int(self.headers.get("Content-Length", 0) or 0)
-            body = json.loads(self.rfile.read(n) or b"{}")
+            if n > 1_000_000:
+                return self._json(413, {"error": "request too large"})
+            if "application/json" not in (self.headers.get("Content-Type") or ""):
+                return self._json(415, {"error": "JSON only"})
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self._json(400, {"error": "bad JSON"})
             if u.path == "/api/connect":
                 with state.lock:
                     if state.job["running"]:
@@ -195,12 +261,61 @@ def make_handler(state: State, token: str):
     return H
 
 
-def serve(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True) -> int:
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def serve(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True, allow_remote: bool = False,
+          cert: str | None = None, key: str | None = None) -> int:
+    import socket
+    import ssl
+
+    from ..tlsutil import cert_fingerprint, self_signed_cert
+
+    remote = host not in LOOPBACK
+    if remote and not allow_remote:
+        print(f"Refusing to listen on {host}: the GUI handles Prism credentials and is meant for this machine only.\n"
+              "If you really need remote access, add -AllowRemote (the GUI is then served over HTTPS).",
+              file=sys.stderr)
+        return 2
+    if bool(cert) != bool(key):
+        print("Error: -cert and -key must be given together", file=sys.stderr)
+        return 2
+
     state = State()
-    token = secrets.token_urlsafe(16)
-    srv = ThreadingHTTPServer((host, port), make_handler(state, token))
-    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{srv.server_address[1]}/#t={token}"
-    print(f"{TOOL_NAME} {__version__} GUI running at:\n  {url}\nPress Ctrl+C to quit.", flush=True)
+    token = secrets.token_urlsafe(24)
+    use_tls = remote or bool(cert)
+    display_host = "127.0.0.1" if not remote else (socket.getfqdn() if host in ("0.0.0.0", "::") else host)
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+
+    class Server(ThreadingHTTPServer):
+        address_family = family
+
+    srv = Server((host, port), make_handler(state, token, None, use_tls))
+    actual_port = srv.server_address[1]
+    if not remote:
+        allowed = {f"127.0.0.1:{actual_port}", f"localhost:{actual_port}", f"[::1]:{actual_port}"}
+        srv.RequestHandlerClass = make_handler(state, token, allowed, use_tls)
+    fp = None
+    if use_tls:
+        tmpdir = tempfile.mkdtemp(prefix="ahvgui")
+        if not cert:
+            sans = sorted({display_host, socket.gethostname(), "localhost", "127.0.0.1"}
+                          | ({host} if host not in ("0.0.0.0", "::") else set()))
+            cert, key = self_signed_cert(tmpdir, display_host, sans)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert, key)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        fp = cert_fingerprint(cert)
+    scheme = "https" if use_tls else "http"
+    url = f"{scheme}://{display_host}:{actual_port}/#t={token}"
+    print(f"{TOOL_NAME} {__version__} GUI running at:\n  {url}", flush=True)
+    if remote:
+        print("WARNING: reachable from the network. Anyone with this URL (it contains the session token) can use it.",
+              file=sys.stderr)
+    if fp:
+        print(f"TLS certificate SHA-256 fingerprint (check it in the browser before trusting):\n  {fp}", flush=True)
+    print("Press Ctrl+C to quit.", flush=True)
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:

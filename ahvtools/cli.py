@@ -9,7 +9,8 @@ Two styles are supported:
 2. Utility subcommands (equivalents of the helper .exe files shipped with RVTools):
      ahvtools gui                        (RVTools.exe without arguments)
      ahvtools merge -input a.xlsx;b.xlsx -output all.xlsx   (RVToolsMergeExcelFiles.exe)
-     ahvtools encrypt                    (RVToolsPasswordEncryption.exe)
+     ahvtools encrypt                    (RVToolsPasswordEncryption.exe; DPAPI on Windows)
+     ahvtools cred add|list|remove       (OS credential store: Credential Manager / Keychain / Secret Service)
      ahvtools sendmail ...               (RVToolsSendMail.exe)
      ahvtools mock                       (demo Prism Central, for trying the tool without a lab)
 """
@@ -33,7 +34,8 @@ SWITCHES = ["-s", "-u", "-p", "-c", "-d", "-f", "-passthroughAuth", "-apikey", "
             "-ExcludeTags", "-DBColumnNames", "-GetFileInfo", "-api", "-NoStats", "-VerifySSL", "-NoVerifySSL", "-CACert",
             "-prefs", "-timeout", "-quiet", "-debug", "-dc", "-input", "-output", "-NoSourceColumn",
             "-SMTPserver", "-SMTPport", "-SMTPuser", "-SMTPpassword", "-SMTPtls", "-Mailto", "-Mailfrom",
-            "-Mailsubject", "-Attachment", "-port", "-vms", "-clusters", "-noBrowser", "-host"]
+            "-Mailsubject", "-Attachment", "-port", "-vms", "-clusters", "-noBrowser", "-host", "-stdin",
+            "-AllowRemote", "-cert", "-key"]
 _CANON = {s.lower(): s for s in SWITCHES}
 
 
@@ -67,13 +69,22 @@ def export_parser() -> argparse.ArgumentParser:
 tabs: vInfo vCPU vMemory vDisk vPartition vNetwork vCD vGPU vSnapshot vNGT vCategory vCluster
       vHost vNIC vSwitch vSubnet vContainer vVolumeGroup vImage vProtection vHealth vSource
 
-other commands: ahvtools gui | merge | encrypt | sendmail | mock   (ahvtools <command> -h)
-environment: AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""")
+credentials (most secure first):
+  ahvtools cred add -s <pc> -u <user>   then run with just -s/-u (OS credential store)
+  ahvtools cred add -s <pc> -apikey     then run with -passthroughAuth
+  -p <token from 'ahvtools encrypt'>    DPAPI-protected on Windows
+  AHVTOOLS_PASSWORD / AHVTOOLS_API_KEY  environment variables
+  -p <plain password>                   discouraged: visible in history / process list
+
+other commands: ahvtools gui | merge | encrypt | cred | sendmail | mock   (ahvtools <command> -h)
+environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""")
     ap.add_argument("-s", dest="server", required=True, help="Prism Central (or Prism Element) FQDN/IP[:port]")
     ap.add_argument("-u", dest="user", help="user name (Prism Viewer role is enough)")
-    ap.add_argument("-p", dest="password", help="password, or an encrypted token from 'ahvtools encrypt'")
+    ap.add_argument("-p", dest="password",
+                    help="token from 'ahvtools encrypt' (or a plain password - discouraged); omit to use the "
+                         "OS credential store / AHVTOOLS_PASSWORD / a prompt")
     ap.add_argument("-passthroughAuth", dest="passthrough", action="store_true",
-                    help="authenticate with the API key in AHVTOOLS_API_KEY (no password on the command line)")
+                    help="authenticate with an API key from AHVTOOLS_API_KEY or the OS credential store")
     ap.add_argument("-apikey", dest="apikey", help="Prism Central service-account API key (X-ntnx-api-key)")
     ap.add_argument("-c", dest="command", default="ExportAll2xlsx", help="export command (default ExportAll2xlsx)")
     ap.add_argument("-d", dest="directory", default=".", help="output directory (default: current)")
@@ -104,23 +115,47 @@ environment: AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""")
     return ap
 
 
-def resolve_credentials(user, password, apikey, passthrough, interactive=True):
-    from .secret import decrypt
+def resolve_credentials(server, user, password, apikey, passthrough, interactive=True, warn=True):
+    """Work out how to authenticate. Order (first match wins):
 
+    API key:  -apikey  >  -passthroughAuth (AHVTOOLS_API_KEY, then OS credential store)
+              >  stored API key for this server (when no -u given)
+    Password: -p (token or plain)  >  AHVTOOLS_PASSWORD  >  OS credential store  >  interactive prompt
+    """
+    from .secret import cred_get, decrypt, is_token, users_for
+    from .secret import warn as _warn
+
+    if apikey and warn:
+        _warn("-apikey puts the key in shell history and the process list; prefer "
+              "'ahvtools cred add -s <server> -apikey' and -passthroughAuth")
     if passthrough and not apikey:
-        apikey = os.environ.get("AHVTOOLS_API_KEY")
+        apikey = os.environ.get("AHVTOOLS_API_KEY") or cred_get(server, None, apikey=True)
         if not apikey:
-            raise ValueError("-passthroughAuth needs the AHVTOOLS_API_KEY environment variable")
+            raise ValueError("-passthroughAuth found no API key: set AHVTOOLS_API_KEY or run "
+                             f"'ahvtools cred add -s {server} -apikey'")
     if apikey:
         return None, None, apikey
     if not user:
         user = os.environ.get("AHVTOOLS_USER")
     if not user:
-        raise ValueError("give -u/-p, -apikey or -passthroughAuth")
+        stored_key = cred_get(server, None, apikey=True)
+        if stored_key:
+            return None, None, stored_key
+        stored_users = users_for(server)
+        if len(stored_users) == 1:
+            user = stored_users[0]
+    if not user:
+        raise ValueError("give -u (password from -p, AHVTOOLS_PASSWORD, the OS credential store or a prompt), "
+                         "-apikey, or -passthroughAuth")
+    if password is not None and not is_token(password) and warn:
+        _warn("plain-text -p is visible in shell history and the process list; prefer "
+              f"'ahvtools cred add -s {server} -u {user}' (then omit -p) or an 'ahvtools encrypt' token")
     if password is None:
         password = os.environ.get("AHVTOOLS_PASSWORD")
+    if password is None:
+        password = cred_get(server, user)
     if password is None and interactive and sys.stdin.isatty():
-        password = getpass.getpass(f"Password for {user}: ")
+        password = getpass.getpass(f"Password for {user}@{server}: ")
     return user, decrypt(password or ""), None
 
 
@@ -130,6 +165,7 @@ def run_export(args) -> int:
     from .export import default_filename, write_csv, write_html, write_json, write_xlsx
     from .health import run_checks
     from .prefs import load as load_prefs
+    from .secret import SecretError
     from .tabs import build_tabs, tab_key
 
     say = _say(args.quiet)
@@ -148,8 +184,9 @@ def run_export(args) -> int:
             return EXIT_USAGE
 
     try:
-        user, pwd, key = resolve_credentials(args.user, args.password, args.apikey, args.passthrough)
-    except ValueError as exc:
+        user, pwd, key = resolve_credentials(args.server, args.user, args.password, args.apikey, args.passthrough,
+                                             warn=not args.quiet)
+    except (ValueError, SecretError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
@@ -209,15 +246,80 @@ def cmd_merge(argv) -> int:
 
 
 def cmd_encrypt(argv) -> int:
-    from .secret import encrypt
+    from .secret import encrypt, warn
 
-    ap = argparse.ArgumentParser(prog="ahvtools encrypt",
-                                 description="Encrypt a password for use with -p (bound to this machine and user)")
-    ap.add_argument("password", nargs="?", help="password (prompted if omitted)")
+    ap = argparse.ArgumentParser(
+        prog="ahvtools encrypt",
+        description="Encrypt a password for use with -p. Windows: DPAPI, bound to your Windows account. "
+                    "Linux/macOS: obfuscation only - prefer 'ahvtools cred add'.")
+    ap.add_argument("password", nargs="?", help="password (prompted if omitted - safer)")
     a = ap.parse_args(argv)
+    if a.password:
+        warn("passing the password as an argument leaves it in shell history; run 'ahvtools encrypt' "
+             "without arguments to be prompted")
     pwd = a.password or getpass.getpass("Password to encrypt: ")
+    if os.name != "nt":
+        warn("on Linux/macOS this token only keeps the password out of copied scripts; other users on this "
+             "machine could recover it. 'ahvtools cred add' uses the OS keychain instead.")
     print(encrypt(pwd))
     return EXIT_OK
+
+
+def cmd_cred(argv) -> int:
+    """Manage secrets in the OS credential store (Credential Manager / Keychain / Secret Service)."""
+    from .secret import SecretError, cred_delete, cred_list, cred_set, store_available
+
+    ap = argparse.ArgumentParser(
+        prog="ahvtools cred",
+        description="Store Prism passwords / API keys in the OS credential store, so scripts and scheduled "
+                    "tasks need only -s and -u (or -passthroughAuth for API keys).",
+        epilog="examples:\n  ahvtools cred add -s pc.lab -u svc_ahvtools\n  ahvtools cred add -s pc.lab -apikey\n"
+               "  ahvtools cred list\n  ahvtools cred remove -s pc.lab -u svc_ahvtools",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("action", choices=["add", "list", "remove", "check"])
+    ap.add_argument("-s", dest="server")
+    ap.add_argument("-u", dest="user")
+    ap.add_argument("-apikey", action="store_true", help="the secret is a Prism Central API key")
+    ap.add_argument("-stdin", action="store_true", help="read the secret from stdin (for provisioning scripts)")
+    a = ap.parse_args(_normalize(argv))
+    ok, info = store_available()
+    if a.action == "check":
+        print(("OK: " if ok else "NOT AVAILABLE: ") + info)
+        return EXIT_OK if ok else EXIT_ERROR
+    if a.action == "list":
+        items = cred_list()
+        if not items:
+            print("No stored credentials.")
+        for e in items:
+            print(f"{e['server']:40s} {'(API key)' if e['kind'] == 'apikey' else e['user']}")
+        return EXIT_OK
+    if not a.server or (not a.user and not a.apikey):
+        ap.error("add/remove need -s and either -u or -apikey")
+    try:
+        if a.action == "remove":
+            found = cred_delete(a.server, a.user, apikey=a.apikey)
+            print("Removed." if found else "Nothing stored for that server/user.")
+            return EXIT_OK
+        if not ok:
+            print(f"Error: {info}", file=sys.stderr)
+            return EXIT_ERROR
+        what = "API key" if a.apikey else f"password for {a.user}"
+        if a.stdin:
+            secret_value = sys.stdin.readline().rstrip("\r\n")
+        else:
+            secret_value = getpass.getpass(f"{what} @ {a.server}: ")
+            if not a.apikey and getpass.getpass("Repeat: ") != secret_value:
+                print("Error: entries do not match", file=sys.stderr)
+                return EXIT_USAGE
+        if not secret_value:
+            print("Error: empty secret", file=sys.stderr)
+            return EXIT_USAGE
+        cred_set(a.server, a.user, secret_value, apikey=a.apikey)
+        print(f"Stored {what} @ {a.server} in {info}.")
+        return EXIT_OK
+    except SecretError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
 
 
 def cmd_sendmail(argv) -> int:
@@ -259,9 +361,13 @@ def cmd_gui(argv) -> int:
     ap = argparse.ArgumentParser(prog="ahvtools gui", description="Start the graphical interface (local web UI)")
     ap.add_argument("-port", type=int, default=0, help="port (default: random free port)")
     ap.add_argument("-host", default="127.0.0.1", help="bind address (default 127.0.0.1 = this machine only)")
+    ap.add_argument("-AllowRemote", action="store_true",
+                    help="required for any non-loopback -host; the GUI is then served over HTTPS")
+    ap.add_argument("-cert", help="PEM certificate for HTTPS (default: auto-generated self-signed)")
+    ap.add_argument("-key", help="PEM private key for -cert")
     ap.add_argument("-noBrowser", action="store_true", help="do not open a browser window")
     a = ap.parse_args(_normalize(argv))
-    return serve(a.host, a.port, open_browser=not a.noBrowser)
+    return serve(a.host, a.port, open_browser=not a.noBrowser, allow_remote=a.AllowRemote, cert=a.cert, key=a.key)
 
 
 def cmd_mock(argv) -> int:
@@ -277,7 +383,7 @@ def cmd_mock(argv) -> int:
     return EXIT_OK
 
 
-SUBCOMMANDS = {"gui": cmd_gui, "merge": cmd_merge, "encrypt": cmd_encrypt, "sendmail": cmd_sendmail,
+SUBCOMMANDS = {"gui": cmd_gui, "merge": cmd_merge, "encrypt": cmd_encrypt, "cred": cmd_cred, "sendmail": cmd_sendmail,
                "mock": cmd_mock}
 
 

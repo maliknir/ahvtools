@@ -18,11 +18,20 @@ pip install .                 # Python 3.9+; installs the `ahvtools` command
 python build_exe.py           # optional: single-file AHVTools.exe / binary (needs pip install .[build])
 ```
 
-**Prebuilt executables:** push this folder to a GitHub repo and run the *build-executables* workflow (Actions tab), or push a tag such as `v1.0.0`. GitHub then builds `AHVTools-windows-x64.exe`, `AHVTools-macos-arm64` and `AHVTools-linux-x64`, runs the tests on each OS, and attaches the files to the release. The executable needs no Python. Double-click it to open the GUI, or run it with arguments to use the CLI.
+**Prebuilt executables:** the *build-executables* workflow (Actions tab, or push a tag such as `v1.1.0`) runs the tests on Windows, Linux and macOS and builds `AHVTools-windows-x64.exe`, `AHVTools-linux-x64` and `AHVTools-macos-arm64` from hash-locked dependencies (`requirements/ci.lock`). Tagged builds are published as a GitHub Release with a `SHA256SUMS` file. The executable needs no Python. Double-click it to open the GUI, or run it with arguments to use the CLI.
+
+**Verifying a download.** Every executable carries a signed build-provenance attestation, which proves it was built by this repository's workflow from a specific commit:
+
+```bash
+gh attestation verify AHVTools-windows-x64.exe --repo maliknir/ahvtools
+sha256sum -c SHA256SUMS            # PowerShell: Get-FileHash AHVTools-windows-x64.exe
+```
+
+The .exe is not Authenticode-signed, so Windows SmartScreen warns on first run (*More info → Run anyway*). To remove the warning, the workflow can sign with a code-signing certificate (e.g. Azure Trusted Signing or SignPath, which is free for open source); add the certificate as a repository secret and a signing step before *Attest build provenance*.
 
 Dependencies: `requests`, `openpyxl`, `cryptography`.
 
-**Permissions:** a **Prism Viewer** account is enough, since the tool only reads. On pc.2024.3+ you can use a service account with an **API key** instead of a password (`-apikey` / `-passthroughAuth`).
+**Permissions:** a **Prism Viewer** account is enough, since the tool only reads. On pc.2024.3+ you can use a service account with an **API key** instead of a password (stored with `ahvtools cred add -s <pc> -apikey`, used with `-passthroughAuth`).
 
 ---
 
@@ -97,7 +106,9 @@ Thresholds live in `~/.ahvtools/preferences.json` (`%APPDATA%\AHVTools\` on Wind
 * **Preferences** for health thresholds; vHealth is recalculated immediately
 * **Refresh** to re-collect with the same settings
 
-Each session gets a random token, so other local users or web pages can't drive the GUI. Use `-host 0.0.0.0` only if you really want it reachable from other machines.
+Each session gets a random token, so other local users or web pages can't drive the GUI. Tick **Remember in OS credential store** to save the password or API key (only after a successful login). Next time, leave the password empty.
+
+Remote access is off by default: `-host 0.0.0.0` is refused unless you add `-AllowRemote`. The GUI is then served over **HTTPS**, with an auto-generated certificate whose SHA-256 fingerprint is printed so you can check it in the browser, or with your own `-cert` / `-key`.
 
 The **HTML export** is a self-contained offline copy of the same viewer. You can email it or open it from a share, with no install needed.
 
@@ -106,16 +117,17 @@ The **HTML export** is a self-contained offline copy of the same viewer. You can
 ## Command line (RVTools-compatible)
 
 ```
-ahvtools -s <server[:port]> (-u <user> -p <password|token> | -apikey <key> | -passthroughAuth)
+ahvtools -s <server[:port]> [-u <user>] [-p <token>] [-passthroughAuth]
          [-c <command>] [-d <dir>] [-f <file>] [options]
 ```
 
 | Switch | Meaning | RVTools |
 |---|---|---|
 | `-s` | Prism Central / Prism Element FQDN or IP (port 9440 assumed) | same |
-| `-u` `-p` | user / password. `-p` also accepts a token from `ahvtools encrypt`. If `-p` is omitted: `AHVTOOLS_PASSWORD` or a prompt | same |
-| `-passthroughAuth` | use the API key in `AHVTOOLS_API_KEY` (no secret on the command line) | Windows SSO |
-| `-apikey` | PC service-account API key | – |
+| `-u` | user name. Can be omitted if exactly one user (or an API key) is stored for the server | same |
+| `-p` | token from `ahvtools encrypt` (a plain password works but prints a warning). If omitted: `AHVTOOLS_PASSWORD`, then the OS credential store, then a prompt | same |
+| `-passthroughAuth` | API key from `AHVTOOLS_API_KEY` or the OS credential store, with no secret on the command line | Windows SSO |
+| `-apikey` | PC service-account API key given on the command line (prints a warning; prefer `cred add -apikey`) | – |
 | `-c` | `ExportAll2xlsx` (default), `ExportAll2csv`, `ExportAll2html`, `ExportAll2json`, `Export<Tab>2xlsx`, `Export<Tab>2csv`, … | same pattern |
 | `-d` `-f` | output directory / file name (csv: one `AHVTools_tab<Tab>.csv` per tab) | same |
 | `-ExcludeCustomAnnotations` | drop VM descriptions (Annotation columns) | same |
@@ -135,7 +147,9 @@ Switches are case-insensitive, and an en dash pasted from documentation (`–u`)
 ### Helper utilities (equivalents of the RVTools helper programs)
 
 ```bash
-ahvtools encrypt                                      # RVToolsPasswordEncryption: machine+user-bound token
+ahvtools cred add -s pc.lab -u svc_ahvtools           # store a password in the OS credential store (prompted)
+ahvtools cred add -s pc.lab -apikey                   # store an API key;  cred list | remove | check
+ahvtools encrypt                                      # RVToolsPasswordEncryption: DPAPI token on Windows
 ahvtools merge -input "a.xlsx;b.xlsx" -output all.xlsx   # RVToolsMergeExcelFiles (adds a 'Source file' column)
 ahvtools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom ahv@corp -Attachment all.xlsx   # RVToolsSendMail
 ahvtools mock -api v4 -port 9440                      # demo Prism (admin / nutanix/4u, or API key demo-key)
@@ -146,10 +160,12 @@ ahvtools mock -api v4 -port 9440                      # demo Prism (admin / nuta
 Windows (PowerShell + Task Scheduler), several Prism Centrals merged into one file and mailed:
 
 ```powershell
-$tok  = "_AHVPWD1:...."            # from: ahvtools encrypt   (only works on this machine / user)
+# one-time, logged on as the account the scheduled task runs as:
+#   ahvtools cred add -s pc-tlv.corp -u svc_ahvtools
+#   ahvtools cred add -s pc-hfa.corp -u svc_ahvtools
 $out  = "D:\Exports\$(Get-Date -f yyyyMMdd)"
 foreach ($pc in "pc-tlv.corp","pc-hfa.corp") {
-  ahvtools -s $pc -u svc_ahvtools -p $tok -c ExportAll2xlsx -d $out -f "$pc.xlsx" -quiet
+  ahvtools -s $pc -u svc_ahvtools -c ExportAll2xlsx -d $out -f "$pc.xlsx" -quiet   # no secret in the script
 }
 ahvtools merge -input ((Get-ChildItem $out\*.xlsx).FullName -join ';') -output "$out\all.xlsx"
 ahvtools sendmail -SMTPserver smtp.corp -Mailto "infra@corp" -Mailfrom "ahvtools@corp" -Attachment "$out\all.xlsx"
@@ -158,7 +174,8 @@ ahvtools sendmail -SMTPserver smtp.corp -Mailto "infra@corp" -Mailfrom "ahvtools
 Linux cron:
 
 ```cron
-15 6 * * 1-5  AHVTOOLS_API_KEY=xxxx /usr/local/bin/ahvtools -s pc.lab -passthroughAuth -c ExportAll2xlsx -d /srv/exports -quiet
+# headless servers usually have no Secret Service: keep the key in a file only the cron user can read (chmod 600)
+15 6 * * 1-5  . $HOME/.ahvtools/env && /usr/local/bin/ahvtools -s pc.lab -passthroughAuth -c ExportAll2xlsx -d /srv/exports -quiet
 ```
 
 ---
@@ -185,8 +202,23 @@ Linux cron:
 * **Read-only.** Only GETs and read-only v3 list/groups queries are sent. Use a Prism Viewer account or a read-only API key.
 * **TLS is verified by default.** If your PC uses an internal CA, pass it with `-CACert`. `-NoVerifySSL` (GUI: untick *Verify TLS certificate*) exists for lab systems with self-signed certificates, and it prints a warning.
 * **No formula injection.** VM names, descriptions and categories can be set by anyone who can edit a VM. In .xlsx exports (including `merge` output) no cell is ever written as a formula, so text such as `=HYPERLINK(...)` stays inert text. In CSV exports, values starting with `= + - @` are prefixed with `'` (OWASP guidance).
-* **GUI:** it listens on 127.0.0.1 only, every API call needs a random session token, passwords are never stored, and export files are built in a private temp folder that is deleted right after the download.
-* **Credentials on the command line:** prefer the password prompt, `AHVTOOLS_PASSWORD`, an API key (`-passthroughAuth`), or an `ahvtools encrypt` token over a plain `-p`. The token only keeps a password out of copied scripts. It is not strong protection against other users on the same machine.
+* **Credentials, strongest first:**
+  1. **OS credential store** (`ahvtools cred add`): Windows Credential Manager, macOS Keychain or Linux Secret Service. Scripts then contain no secret at all.
+  2. **`ahvtools encrypt` on Windows:** a `_AHVPWD2:` token protected by **DPAPI** and bound to the Windows account that created it.
+  3. `AHVTOOLS_PASSWORD` / `AHVTOOLS_API_KEY` from a file only the job's user can read.
+  4. `_AHVPWD1:` tokens (Linux/macOS `encrypt`, or tokens made by 1.0.0): these only keep a password out of copied scripts, since another user on the same machine can recover it.
+  5. Plain `-p` / `-apikey`: still works for compatibility, but prints a warning because it lands in shell history and the process list.
+* **GUI:**
+  * Listens on 127.0.0.1 only. A non-loopback bind needs `-AllowRemote` and is HTTPS-only.
+  * Every API call needs a random session token. The Host header is checked against DNS rebinding, and only JSON POSTs are accepted.
+  * Strict CSP, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+  * Passwords are kept only in the OS credential store, and only when you ask for it after a successful login.
+  * Export files are built in a private temp folder that is deleted right after the download.
+* **Supply chain:**
+  * Dependencies are installed from a hash-locked file.
+  * GitHub Actions are pinned to commit SHAs and kept current by Dependabot.
+  * Jobs run with read-only permissions, except the release job.
+  * Each binary gets a Sigstore build-provenance attestation, and releases include `SHA256SUMS`.
 * **Exports are sensitive:** they contain IPs, MACs, serial numbers and network layout.
 
 ## Notes and limits

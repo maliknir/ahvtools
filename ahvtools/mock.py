@@ -21,6 +21,8 @@ import uuid as uuidlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from .tlsutil import self_signed_cert
+
 GiB = 1024 ** 3
 USER, PASSWORD, API_KEY = "admin", "nutanix/4u", "demo-key"
 
@@ -582,34 +584,13 @@ def make_handler(api: str, w: dict):
     return H
 
 
-def _self_signed(tmpdir: str) -> tuple[str, str]:
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    from cryptography.x509.oid import NameOID
-
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "mock-prism.local")])
-    now = dt.datetime.now(dt.timezone.utc)
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
-            .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
-            .not_valid_after(now + dt.timedelta(days=30)).sign(key, hashes.SHA256()))
-    cp, kp = f"{tmpdir}/c.pem", f"{tmpdir}/k.pem"
-    with open(cp, "wb") as f:
-        f.write(cert.public_bytes(serialization.Encoding.PEM))
-    with open(kp, "wb") as f:
-        f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
-                                  serialization.NoEncryption()))
-    return cp, kp
-
-
 def make_server(port: int = 9440, api: str = "v4", num_vms: int = 240, num_clusters: int = 3,
                 tls: bool = True, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     w = build_world(num_vms, num_clusters)
     srv = ThreadingHTTPServer((host, port), make_handler(api, w))
     if tls:
         tmp = tempfile.mkdtemp(prefix="ahvmock")
-        cp, kp = _self_signed(tmp)
+        cp, kp = self_signed_cert(tmp, "mock-prism.local")
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(cp, kp)
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
