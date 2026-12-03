@@ -1,0 +1,80 @@
+name: Bug report
+description: Something is wrong, missing, or crashes
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing AHVTools! **Please do not attach full exports or screenshots with real names, IPs, serial numbers or credentials.** Redact anything sensitive. The warning messages below are usually all that's needed.
+  - type: input
+    id: version
+    attributes:
+      label: AHVTools version
+      description: Output of `AHVTools --version`
+      placeholder: AHVTools 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your OS
+      options: [Windows, macOS, Linux, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you run it?
+      options: [Prebuilt executable (GUI), Prebuilt executable (CLI), pip install / Python]
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Prism Central / AOS version
+      description: Shown in the vSource tab ("Fullname") or the Prism UI
+      placeholder: pc.2024.3.1 / AOS 7.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: api
+    attributes:
+      label: API used
+      description: vSource tab, "API type"
+      options: [v4, v3, "v2 (Prism Element)", Did not get that far]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the tab and column if a value is wrong or empty.
+    validations:
+      required: true
+  - type: textarea
+    id: warnings
+    attributes:
+      label: Collection warnings
+      description: |
+        Copy the rows of type **Collection warning** from the vHealth tab, or the "Warning:" rows from the vMetaData sheet in the Excel export. For connection problems, paste the error message. Running the CLI with `-debug` adds more detail.
+      render: text
+  - type: textarea
+    id: command
+    attributes:
+      label: Command line (CLI only)
+      description: Remove passwords, tokens and API keys.
+      render: shell
+      placeholder: AHVTools -s pc.lab -u viewer -c ExportAll2xlsx -NoVerifySSL -d .
+  - type: input
+    id: scale
+    attributes:
+      label: Rough environment size
+      placeholder: 3 clusters, 12 hosts, 400 VMs
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed credentials and sensitive names/IPs from everything I pasted
+          required: true

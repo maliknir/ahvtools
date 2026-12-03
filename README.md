@@ -229,6 +229,16 @@ Linux cron:
 * Live stats are point-in-time, the same kind of "quick stats" RVTools shows, not averages or peaks over time.
 * v4 field names differ slightly across PC minor versions. The collector reads them defensively and has been tested against the built-in mock, not yet against every PC release.
 
+## Feedback and bug reports
+
+Please open an issue at https://github.com/maliknir/ahvtools/issues/new/choose. The bug form asks for the AHVTools version, Prism Central / AOS version, the API used and the **Collection warning** rows from the vHealth tab, which is usually everything needed to fix a field mapping. **Don't attach full exports**, because they contain IPs, MACs and serial numbers. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+AHVTools is an independent community project and is not affiliated with, endorsed by or supported by Nutanix, Dell or Robware. Nutanix, AHV and Prism are trademarks of Nutanix, Inc., and RVTools is a trademark of its owner. These names are used only to describe compatibility.
+
 ## Development
 
 ```bash

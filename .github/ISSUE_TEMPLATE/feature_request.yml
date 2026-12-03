@@ -1,0 +1,24 @@
+name: Feature request
+description: A column, tab, health check, or option you'd like
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [New column / tab, Health check (vHealth), Export format, CLI option, GUI, RVTools compatibility, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like, and why?
+      description: If it exists in RVTools, name the RVTools tab/column. If you know the Prism API field, mention it.
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Prism Central / AOS version you use
+      placeholder: pc.2024.3.1 / AOS 7.0.1

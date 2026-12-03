@@ -1,0 +1,16 @@
+AHVTools
+Copyright 2026 Nir (github.com/maliknir)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+AHVTools is an independent community project. It is not affiliated with,
+endorsed by, or supported by Nutanix, Inc., Dell Technologies, or Robware.
+
+Nutanix, AHV, Prism and Prism Central are trademarks of Nutanix, Inc.
+RVTools is a trademark of its respective owner. VMware and vSphere are
+trademarks of Broadcom Inc. These names are used only to describe
+compatibility and are not used to imply endorsement.
+
+Third-party components bundled in the prebuilt executables (Python,
+requests, urllib3, openpyxl, cryptography, keyring and their dependencies)
+are distributed under their own licenses.
