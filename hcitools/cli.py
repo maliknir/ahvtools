@@ -29,7 +29,6 @@ import sys
 from pathlib import Path
 
 from . import DISCLAIMER, DISCLAIMER_SHORT, TOOL_NAME, __version__
-from .compat import env
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
@@ -81,7 +80,7 @@ credentials (most secure first):
   -p <plain password>                   discouraged: visible in history / process list
 
 other commands: hcitools gui | merge | encrypt | cred | sendmail | mock   (hcitools <command> -h)
-environment: HCITOOLS_USER, HCITOOLS_PASSWORD, HCITOOLS_API_KEY, HCITOOLS_HOME (AHVTOOLS_* still accepted)""")
+environment: HCITOOLS_USER, HCITOOLS_PASSWORD, HCITOOLS_API_KEY, HCITOOLS_HOME""")
     ap.add_argument("-s", dest="server", required=True, help="Prism Central (or Prism Element) FQDN/IP[:port]")
     ap.add_argument("-u", dest="user", help="user name (Prism Viewer role is enough)")
     ap.add_argument("-p", dest="password",
@@ -141,14 +140,14 @@ def resolve_credentials(server, user, password, apikey, passthrough, interactive
         _warn("-apikey puts the key in shell history and the process list; prefer "
               "'hcitools cred add -s <server> -apikey' and -passthroughAuth")
     if passthrough and not apikey:
-        apikey = env("API_KEY") or cred_get(server, None, apikey=True)
+        apikey = os.environ.get("HCITOOLS_API_KEY") or cred_get(server, None, apikey=True)
         if not apikey:
             raise ValueError("-passthroughAuth found no API key: set HCITOOLS_API_KEY or run "
                              f"'hcitools cred add -s {server} -apikey'")
     if apikey:
         return None, None, apikey
     if not user:
-        user = env("USER")
+        user = os.environ.get("HCITOOLS_USER")
     if not user:
         stored_key = cred_get(server, None, apikey=True)
         if stored_key:
@@ -163,7 +162,7 @@ def resolve_credentials(server, user, password, apikey, passthrough, interactive
         _warn("plain-text -p is visible in shell history and the process list; prefer "
               f"'hcitools cred add -s {server} -u {user}' (then omit -p) or an 'hcitools encrypt' token")
     if password is None:
-        password = env("PASSWORD")
+        password = os.environ.get("HCITOOLS_PASSWORD")
     if password is None:
         password = cred_get(server, user)
     if password is None and interactive and sys.stdin.isatty():
@@ -366,7 +365,7 @@ def cmd_sendmail(argv) -> int:
             s.starttls()
         if a.SMTPuser:
             from .secret import decrypt
-            s.login(a.SMTPuser, decrypt(a.SMTPpassword or env("SMTP_PASSWORD", "")))
+            s.login(a.SMTPuser, decrypt(a.SMTPpassword or os.environ.get("HCITOOLS_SMTP_PASSWORD", "")))
         s.send_message(msg)
     print(f"Mail sent to {a.Mailto}")
     return EXIT_OK
@@ -402,13 +401,6 @@ def cmd_mock(argv) -> int:
 
 SUBCOMMANDS = {"gui": cmd_gui, "merge": cmd_merge, "encrypt": cmd_encrypt, "cred": cmd_cred, "sendmail": cmd_sendmail,
                "mock": cmd_mock}
-
-
-def main_legacy(argv: list[str] | None = None) -> int:
-    """`ahvtools` command kept for scripts written for AHVTools 1.x."""
-    print("NOTE: AHVTools is now HCITools - the 'ahvtools' command still works, but please switch to 'hcitools'.",
-          file=sys.stderr)
-    return main(argv)
 
 
 def main(argv: list[str] | None = None) -> int:

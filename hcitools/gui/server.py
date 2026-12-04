@@ -225,7 +225,7 @@ def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None
             if which != "all":
                 tabs = {which: tabs[which]} if which in tabs else {}
             # build the file in a private temp dir that is always removed, even on error
-            with tempfile.TemporaryDirectory(prefix="ahvexp") as td:
+            with tempfile.TemporaryDirectory(prefix="hciexp") as td:
                 path, ctype = self._build_export(Path(td), fmt, which, tabs, src, errs, inv, db)
                 data = path.read_bytes()
                 fname = path.name
@@ -308,7 +308,7 @@ def serve(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True, all
         srv.RequestHandlerClass = make_handler(state, token, allowed, use_tls)
     fp = None
     if use_tls:
-        tmpdir = tempfile.mkdtemp(prefix="ahvgui")
+        tmpdir = tempfile.mkdtemp(prefix="hcigui")
         if not cert:
             sans = sorted({display_host, socket.gethostname(), "localhost", "127.0.0.1"}
                           | ({host} if host not in ("0.0.0.0", "::") else set()))

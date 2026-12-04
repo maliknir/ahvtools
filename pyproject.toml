@@ -24,7 +24,6 @@ dev = ["pyflakes>=3", "reuse>=5"]
 
 [project.scripts]
 hcitools = "hcitools.cli:main"
-ahvtools = "hcitools.cli:main_legacy"   # former name (AHVTools 1.x), kept for existing scripts
 
 [tool.setuptools.packages.find]
 include = ["hcitools*"]

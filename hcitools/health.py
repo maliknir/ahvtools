@@ -188,9 +188,9 @@ def run_checks(inv: dict, prefs: dict) -> list[dict]:
             if not c.get("dns"):
                 add(c["name"], "No DNS servers configured", "DNS", "Warning", "Cluster", c["name"])
         if prefs["check_versions"]:
-            ahv = {h["hypervisor_version"] for h in hs if h["hypervisor_version"]}
-            if len(ahv) > 1:
-                add(c["name"], f"Mixed AHV versions in cluster: {', '.join(sorted(ahv))}",
+            hv_versions = {h["hypervisor_version"] for h in hs if h["hypervisor_version"]}
+            if len(hv_versions) > 1:
+                add(c["name"], f"Mixed AHV versions in cluster: {', '.join(sorted(hv_versions))}",
                     "Version mismatch", "Warning", "Cluster", c["name"])
 
     if prefs["check_ntp_dns"] and len(inv["clusters"]) > 1:

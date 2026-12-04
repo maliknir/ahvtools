@@ -1,6 +1,6 @@
 # Changelog
 
-HCITools was called **AHVTools** before version 2.0.0; entries below 2.0.0 use that name.
+Versions before 2.0.0 were published as AHVTools.
 
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
@@ -11,16 +11,7 @@ All notable changes to this project are documented here. The format is based on
 ## [2.0.0] - 2026-12-04
 
 ### Changed
-- **Renamed from AHVTools to HCITools**, so the project name contains no vendor trademarks. This covers the command (`hcitools`), the Python package, the executables (`HCITools-*`), the export file names (`HCITools_*`), the environment variables (`HCITOOLS_*`), the settings folder (`~/.hcitools`, `%APPDATA%\HCITools`), the credential-store entries and new password tokens (`_HCIPWD`), and the repository (`maliknir/hcitools`).
-
-### Compatibility
-- Everything from 1.x keeps working:
-  - the `ahvtools` command (it prints a one-line rename notice)
-  - `AHVTOOLS_*` environment variables (`HCITOOLS_*` wins if both are set)
-  - the old settings folder, which is copied to the new location once on first run
-  - credentials saved under the old name
-  - `_AHVPWD1:` / `_AHVPWD2:` tokens
-  - links to the old GitHub URL, which redirect
+- **Breaking:** the project was renamed from AHVTools to HCITools, so its name contains no vendor trademarks. The command (`hcitools`), executables (`HCITools-*`), export files (`HCITools_*`), environment variables (`HCITOOLS_*`), settings folder (`~/.hcitools`, `%APPDATA%\HCITools`), credential-store entries, password tokens (`_HCIPWD`) and repository (`maliknir/hcitools`) all use the new name. 1.x settings, saved credentials and tokens are **not** carried over: re-run `hcitools cred add` / `hcitools encrypt` and update scripts.
 
 ## [1.2.2] - 2026-12-04
 
@@ -28,7 +19,7 @@ All notable changes to this project are documented here. The format is based on
 - Prominent "unofficial, not supported by Nutanix, as is / use at your own risk" notice in the README, CLI help and `--version`, the GUI (connect dialog, help, status bar), the HTML report, and the Excel `vMetaData` sheet.
 - Community files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), pull-request template, this changelog.
 - CI on every push and pull request: tests on Linux and Windows, pyflakes, REUSE compliance.
-- CycloneDX SBOM (`AHVTools-sbom.cdx.json`) attached to every release.
+- CycloneDX SBOM (`HCITools-sbom.cdx.json`) attached to every release.
 - OpenSSF Scorecard workflow and badge; CodeQL static analysis (Python and workflows).
 - Releases include the signed Sigstore provenance bundle of each executable (`*.sigstore.json`) for offline verification.
 - SPDX license headers on all source files; the repository is REUSE 3.x compliant.
@@ -55,7 +46,7 @@ All notable changes to this project are documented here. The format is based on
 ## [1.1.0] - 2026-12-03
 
 ### Added
-- OS credential store (`ahvtools cred`), DPAPI-protected `encrypt` tokens on Windows.
+- OS credential store (`hcitools cred`), DPAPI-protected `encrypt` tokens on Windows.
 - GUI: remember credentials, HTTPS-only remote mode (`-AllowRemote`), security headers, DNS-rebinding guard.
 - Build pipeline: SHA-pinned actions, hash-locked dependencies, build provenance attestations, `SHA256SUMS`, Dependabot.
 

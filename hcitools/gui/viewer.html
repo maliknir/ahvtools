@@ -393,7 +393,7 @@ document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.close
 $("#btnHelp").onclick = () => openM("#mHelp");
 
 // --------------------------------------------------------------- connect
-const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("hcitools.conn")||localStorage.getItem("ahvtools.conn")||"{}"); }catch(e){ return {}; } })();
+const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("hcitools.conn")||"{}"); }catch(e){ return {}; } })();
 for(const [k,id] of [["server","#cServer"],["user","#cUser"],["api","#cApi"],["timeout","#cTimeout"]]) if(saved[k]) $(id).value=saved[k];
 for(const [k,id] of [["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
 $("#cVerify").checked = saved.verify !== false;  // secure by default

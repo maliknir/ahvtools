@@ -11,9 +11,9 @@ Preferred, in order of strength:
 2. ``_HCIPWD2:`` tokens from ``hcitools encrypt`` on Windows: protected with DPAPI
    and bound to the Windows user account (and its password), like RVTools'
    encrypted passwords but with OS-grade key management.
-3. ``_HCIPWD1:`` tokens (Linux/macOS ``encrypt``, and tokens made by 1.0.0): only keep
+3. ``_HCIPWD1:`` tokens (Linux/macOS ``encrypt``): only keep
    a password out of copied scripts. The key derives from the machine ID and user
-   name, so another user on the same machine can recover it. Still accepted.
+   name, so another user on the same machine can recover it.
 """
 
 from __future__ import annotations
@@ -30,14 +30,10 @@ from pathlib import Path
 
 PREFIX_V1 = "_HCIPWD1:"
 PREFIX_V2 = "_HCIPWD2:"
-LEGACY_V1 = "_AHVPWD1:"  # tokens made by AHVTools 1.x - same keys, still accepted
-LEGACY_V2 = "_AHVPWD2:"
 PREFIX = PREFIX_V1  # backwards compatibility for imports
 SERVICE = "HCITools"
-LEGACY_SERVICE = "AHVTools"
-# Key-derivation constants are deliberately unchanged by the rename, so 1.x tokens still decrypt.
-_DPAPI_ENTROPY = b"AHVTools credential v2"
-_V1_SALT = b"ahvtools-pwd-v1"
+_DPAPI_ENTROPY = b"HCITools credential v2"
+_V1_SALT = b"hcitools-pwd-v1"
 
 
 class SecretError(Exception):
@@ -46,16 +42,7 @@ class SecretError(Exception):
 
 # =================================================================== tokens
 def is_token(value: str | None) -> bool:
-    return bool(value) and value.startswith((PREFIX_V1, PREFIX_V2, LEGACY_V1, LEGACY_V2))
-
-
-def _modern(token: str) -> str:
-    """Map a legacy _AHVPWDn: prefix to the current one (identical encryption)."""
-    if token.startswith(LEGACY_V1):
-        return PREFIX_V1 + token[len(LEGACY_V1):]
-    if token.startswith(LEGACY_V2):
-        return PREFIX_V2 + token[len(LEGACY_V2):]
-    return token
+    return bool(value) and value.startswith((PREFIX_V1, PREFIX_V2))
 
 
 def encrypt(password: str) -> str:
@@ -68,7 +55,6 @@ def encrypt(password: str) -> str:
 def decrypt(token: str) -> str:
     if not token:
         return token
-    token = _modern(token)
     if token.startswith(PREFIX_V2):
         if os.name != "nt":
             raise SecretError("This password token was made with Windows DPAPI and only works for the same "
@@ -253,10 +239,7 @@ def cred_get(server: str, user: str | None, apikey: bool = False) -> str | None:
     try:
         kr = _keyring()
         svc, name = _entry(server, user, apikey)
-        value = kr.get_password(svc, name)
-        if value is None:  # saved by AHVTools 1.x
-            value = kr.get_password(svc.replace(f"{SERVICE}:", f"{LEGACY_SERVICE}:", 1), name)
-        return value
+        return kr.get_password(svc, name)
     except Exception:  # noqa: BLE001 - no store / locked store: behave as "not found"
         return None
 
@@ -264,13 +247,11 @@ def cred_get(server: str, user: str | None, apikey: bool = False) -> str | None:
 def cred_delete(server: str, user: str | None, apikey: bool = False) -> bool:
     kr = _keyring()
     svc, name = _entry(server, user, apikey)
-    found = False
-    for s in (svc, svc.replace(f"{SERVICE}:", f"{LEGACY_SERVICE}:", 1)):  # current and AHVTools 1.x entries
-        try:
-            kr.delete_password(s, name)
-            found = True
-        except Exception:  # noqa: BLE001
-            pass
+    found = True
+    try:
+        kr.delete_password(svc, name)
+    except Exception:  # noqa: BLE001
+        found = False
     idx = _load_index()
     new = [e for e in idx if not (e["server"] == normalize_server(server) and e["user"] == name)]
     if len(new) != len(idx):

@@ -34,25 +34,12 @@ DEFAULTS: dict = {
 
 
 def config_dir() -> Path:
-    from .compat import env
-
-    base = env("HOME")
+    base = os.environ.get("HCITOOLS_HOME")
     if base:
         return Path(base)
     if os.name == "nt":
-        root = Path(os.environ.get("APPDATA", Path.home()))
-        new, old = root / "HCITools", root / "AHVTools"
-    else:
-        new, old = Path.home() / ".hcitools", Path.home() / ".ahvtools"
-    if not new.exists() and old.is_dir():
-        # first run after the rename: carry preferences and the credential index over (once)
-        import shutil
-
-        try:
-            shutil.copytree(old, new)
-        except OSError:
-            return old
-    return new
+        return Path(os.environ.get("APPDATA", Path.home())) / "HCITools"
+    return Path.home() / ".hcitools"
 
 
 def prefs_path() -> Path:

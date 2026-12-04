@@ -2,7 +2,6 @@
 
 RVTools-style inventory, export and health checks for **Nutanix AHV** clusters.
 
-> **Formerly AHVTools.** The project was renamed in 2.0.0 so that its name contains no vendor trademarks. Existing setups keep working: the `ahvtools` command, `AHVTOOLS_*` environment variables, the `~/.ahvtools` settings folder, saved credentials and `_AHVPWD` password tokens are all still accepted.
 
 [![CI](https://github.com/maliknir/hcitools/actions/workflows/ci.yml/badge.svg)](https://github.com/maliknir/hcitools/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/maliknir/hcitools/badge)](https://scorecard.dev/viewer/?uri=github.com/maliknir/hcitools)
@@ -163,7 +162,7 @@ hcitools cred add -s pc.lab -u svc_hcitools           # store a password in the 
 hcitools cred add -s pc.lab -apikey                   # store an API key;  cred list | remove | check
 hcitools encrypt                                      # RVToolsPasswordEncryption: DPAPI token on Windows
 hcitools merge -input "a.xlsx;b.xlsx" -output all.xlsx   # RVToolsMergeExcelFiles (adds a 'Source file' column)
-hcitools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom ahv@corp -Attachment all.xlsx   # RVToolsSendMail
+hcitools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom hcitools@corp -Attachment all.xlsx   # RVToolsSendMail
 hcitools mock -api v4 -port 9440                      # demo Prism (admin / nutanix/4u, or API key demo-key)
 ```
 

@@ -39,8 +39,6 @@ class MemoryKeyring(KeyringBackend):
 @pytest.fixture
 def memkeyring(tmp_path, monkeypatch):
     monkeypatch.setenv("HCITOOLS_HOME", str(tmp_path / "home"))
-    for v in ("PASSWORD", "API_KEY", "USER", "HOME"):
-        monkeypatch.delenv("AHVTOOLS_" + v, raising=False)
     for v in ("HCITOOLS_PASSWORD", "HCITOOLS_API_KEY", "HCITOOLS_USER"):
         monkeypatch.delenv(v, raising=False)
     old = keyring.get_keyring()

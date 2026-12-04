@@ -646,7 +646,7 @@ def make_server(port: int = 9440, api: str = "v4", num_vms: int = 240, num_clust
     w = build_world(num_vms, num_clusters)
     srv = ThreadingHTTPServer((host, port), make_handler(api, w))
     if tls:
-        tmp = tempfile.mkdtemp(prefix="ahvmock")
+        tmp = tempfile.mkdtemp(prefix="hcimock")
         cp, kp = self_signed_cert(tmp, "mock-prism.local")
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(cp, kp)

@@ -98,7 +98,7 @@ def test_gui_export_leaves_no_temp_files(tmp_path, monkeypatch):
         for fmt in ("xlsx", "csv", "html", "json"):
             with urllib.request.urlopen(f"{base}/api/export?fmt={fmt}&tab=all&t=tok") as r:
                 assert r.status == 200 and len(r.read()) > 100
-        leftovers = [p for p in Path(tmp_path).iterdir() if p.name.startswith("ahvexp")]
+        leftovers = [p for p in Path(tmp_path).iterdir() if p.name.startswith("hciexp")]
         assert leftovers == []
         # and the API refuses requests without the session token
         try:
