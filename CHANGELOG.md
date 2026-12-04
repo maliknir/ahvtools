@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format is based on
 - Community files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), pull-request template, this changelog.
 - CI on every push and pull request: tests on Linux and Windows, pyflakes, REUSE compliance.
 - CycloneDX SBOM (`AHVTools-sbom.cdx.json`) attached to every release.
-- OpenSSF Scorecard workflow and badge.
+- OpenSSF Scorecard workflow and badge; CodeQL static analysis (Python and workflows).
+- Releases include the signed Sigstore provenance bundle of each executable (`*.sigstore.json`) for offline verification.
 - SPDX license headers on all source files; the repository is REUSE 3.x compliant.
 
 ## [1.2.1] - 2026-12-03

@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --require-hashes --no-deps -r requirements/ci.lock
-          python -m pip install --no-deps --no-build-isolation .
+          # the project itself runs from the checkout (python -m ...), so every installed package is hash-pinned
       - name: Test
         run: python -m pytest -q
       - name: Build
@@ -88,13 +88,19 @@ jobs:
           path: AHVTools-sbom.cdx.json
           if-no-files-found: error
       - name: Attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ matrix.artifact }}
+      - name: Keep the signed provenance bundle next to the binary
+        shell: bash
+        run: cp "${{ steps.attest.outputs.bundle-path }}" "${{ matrix.artifact }}.sigstore.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}
+            ${{ matrix.artifact }}.sigstore.json
           if-no-files-found: error
           retention-days: 30
 
@@ -132,7 +138,7 @@ jobs:
             > Provided **"as is", without warranty: use at your own risk** (Apache License 2.0, sections 7-8). Exports contain sensitive infrastructure data.
 
             **Downloads:** `AHVTools-windows-x64.exe`, `AHVTools-linux-x64`, `AHVTools-macos-arm64` (single files, no Python needed).
-            **Verify:** `gh attestation verify <file> --repo ${{ github.repository }}` · checksums in `SHA256SUMS` · components in `AHVTools-sbom.cdx.json` (CycloneDX).
+            **Verify:** `gh attestation verify <file> --repo ${{ github.repository }}` (offline: add `--bundle <file>.sigstore.json`) · checksums in `SHA256SUMS` · components in `AHVTools-sbom.cdx.json` (CycloneDX).
             **What's new:** see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
           files: |
             out/AHVTools-*

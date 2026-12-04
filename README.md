@@ -33,6 +33,7 @@ python build_exe.py           # optional: single-file AHVTools.exe / binary (nee
 
 ```bash
 gh attestation verify AHVTools-windows-x64.exe --repo maliknir/ahvtools
+gh attestation verify AHVTools-windows-x64.exe --repo maliknir/ahvtools --bundle AHVTools-windows-x64.exe.sigstore.json   # offline
 sha256sum -c SHA256SUMS            # PowerShell: Get-FileHash AHVTools-windows-x64.exe
 ```
 
