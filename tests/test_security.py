@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression tests for the security fixes: formula injection, temp-file cleanup, TLS default."""
 
 import csv

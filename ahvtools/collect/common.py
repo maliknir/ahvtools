@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared helpers and the normalized inventory model.
 
 Every collector (v4, v3, v2) produces the same structure so the tab builders,

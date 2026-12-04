@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Credential store, token and GUI-hardening tests (run on Windows, macOS and Linux in CI)."""
 
 import io

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Collector for Prism Central v3 REST APIs (fallback for PCs without v4 GA)."""
 
 from __future__ import annotations

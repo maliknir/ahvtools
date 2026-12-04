@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
 name: build-executables
 
 on:
@@ -74,6 +76,17 @@ jobs:
       - name: Rename
         shell: bash
         run: cp "${{ matrix.binary }}" "${{ matrix.artifact }}"
+      - name: SBOM (CycloneDX) of the bundled runtime components
+        if: runner.os == 'Linux'
+        run: |
+          cyclonedx-py requirements requirements/runtime.lock --pyproject pyproject.toml \
+            --mc-type application --output-reproducible -o AHVTools-sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: AHVTools-sbom.cdx.json
+          path: AHVTools-sbom.cdx.json
+          if-no-files-found: error
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -113,6 +126,14 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: AHVTools ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
+          body: |
+            > [!IMPORTANT]
+            > **Unofficial community tool**: not developed, endorsed or supported by Nutanix; please don't open Nutanix support cases for it.
+            > Provided **"as is", without warranty: use at your own risk** (Apache License 2.0, sections 7-8). Exports contain sensitive infrastructure data.
+
+            **Downloads:** `AHVTools-windows-x64.exe`, `AHVTools-linux-x64`, `AHVTools-macos-arm64` (single files, no Python needed).
+            **Verify:** `gh attestation verify <file> --repo ${{ github.repository }}` · checksums in `SHA256SUMS` · components in `AHVTools-sbom.cdx.json` (CycloneDX).
+            **What's new:** see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
           files: |
             out/AHVTools-*
             out/SHA256SUMS

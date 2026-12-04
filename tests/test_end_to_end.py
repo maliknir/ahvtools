@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """End-to-end tests: run every API generation against the built-in mock Prism."""
 
 import threading

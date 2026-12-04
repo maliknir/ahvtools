@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """A mock Prism Central / Prism Element for demos and tests.
 
     ahvtools mock -api v4 -port 9440      # PC with v4 + v3 APIs

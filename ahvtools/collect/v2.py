@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Collector for a standalone Prism Element (v2.0 REST API, no Prism Central)."""
 
 from __future__ import annotations

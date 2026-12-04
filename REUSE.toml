@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+# Licensing for files that cannot carry an inline header (https://reuse.software/spec-3.3/)
+version = 1
+
+[[annotations]]
+path = ["README.md", "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", "NOTICE", ".gitignore",
+        "requirements/**", ".github/**/*.md", "pyproject.toml"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nir (maliknir)"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "Contributor Covenant contributors (https://www.contributor-covenant.org)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = "LICENSE"
+precedence = "override"
+SPDX-FileCopyrightText = "The Apache Software Foundation"
+SPDX-License-Identifier = "Apache-2.0"

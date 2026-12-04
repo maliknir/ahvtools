@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Exporters: xlsx (one sheet per tab), csv (one file per tab), html (self-contained viewer), json."""
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import TOOL_NAME, __version__
+from . import DISCLAIMER, TOOL_NAME, __version__
 from .safe import csv_safe, defuse_worksheet
 from .tabs import TAB_DESCRIPTIONS, Tab, db_name
 
@@ -49,6 +52,7 @@ def metadata_rows(source: dict, extra: dict | None = None) -> list[tuple[str, An
         ("Server", source.get("server")), ("Prism name", source.get("pc_name")),
         ("Prism version", source.get("pc_version")), ("API", source.get("api")),
         ("Collected (UTC)", source.get("collected_at")),
+        ("Disclaimer", DISCLAIMER),
     ]
     for k, v in (extra or {}).items():
         rows.append((k, v))
@@ -136,6 +140,7 @@ def _jsonable(v: Any) -> Any:
 def tabs_payload(tabs: dict[str, Tab], source: dict, errors: list[dict] | None = None) -> dict:
     return {
         "tool": f"{TOOL_NAME} {__version__}",
+        "disclaimer": DISCLAIMER,
         "source": {k: _jsonable(v) for k, v in source.items()},
         "errors": errors or [],
         "tabs": [

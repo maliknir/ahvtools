@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Turns the normalized inventory into RVTools-style tab pages.
 
 Column names deliberately reuse RVTools' own names wherever the concept maps

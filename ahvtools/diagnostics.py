@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Redacted diagnostics: the *shape* of the raw API responses, safe to post in a GitHub issue.
 
 Real Prism Central versions differ in field names; this file lets a tester send exactly what

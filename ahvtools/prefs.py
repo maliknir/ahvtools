@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """User preferences (health-check thresholds and switches), like RVTools' Preferences dialog."""
 
 from __future__ import annotations

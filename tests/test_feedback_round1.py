@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression tests for the first tester's feedback (v1.2.0):
 
 1. vSnapshot says whether a snapshot is an EC recovery point or a PD snapshot

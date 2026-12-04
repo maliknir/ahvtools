@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """GUI backend: a small local web server driving viewer.html.
 
 Binds to 127.0.0.1 by default and protects every API call with a random
@@ -17,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import TOOL_NAME, __version__
+from .. import DISCLAIMER_SHORT, TOOL_NAME, __version__
 from ..client import ApiError, PrismClient
 from ..collect import collect
 from ..export import (default_filename, tabs_payload, viewer_template, write_csv, write_html, write_json,
@@ -317,7 +320,8 @@ def serve(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True, all
         fp = cert_fingerprint(cert)
     scheme = "https" if use_tls else "http"
     url = f"{scheme}://{display_host}:{actual_port}/#t={token}"
-    print(f"{TOOL_NAME} {__version__} GUI running at:\n  {url}", flush=True)
+    print(f"{TOOL_NAME} {__version__} - {DISCLAIMER_SHORT}", flush=True)
+    print(f"GUI running at:\n  {url}", flush=True)
     if remote:
         print("WARNING: reachable from the network. Anyone with this URL (it contains the session token) can use it.",
               file=sys.stderr)

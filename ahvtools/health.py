@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """vHealth: rule-based health checks over the normalized inventory.
 
 Each finding has RVTools' vHealth columns (Name, Message, Message type) plus a

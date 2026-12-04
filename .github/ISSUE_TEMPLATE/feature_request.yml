@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
 name: Feature request
 description: A column, tab, health check, or option you'd like
 title: "[feature] "

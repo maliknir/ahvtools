@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Link VM disks to storage containers, tolerating differences between API versions.
 
 Order: container UUID (case-insensitive) -> container name -> NDFS path (v2) -> Prism Element

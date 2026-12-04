@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Secret handling: OS credential store, DPAPI-protected tokens, legacy tokens.
 
 Preferred, in order of strength:

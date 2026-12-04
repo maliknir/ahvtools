@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Collection entry point: picks the API (auto: v4 -> v3 -> v2) and returns a normalized inventory."""
 
 from __future__ import annotations

@@ -2,6 +2,15 @@
 
 RVTools-style inventory, export and health checks for **Nutanix AHV**.
 
+[![CI](https://github.com/maliknir/ahvtools/actions/workflows/ci.yml/badge.svg)](https://github.com/maliknir/ahvtools/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/maliknir/ahvtools/badge)](https://scorecard.dev/viewer/?uri=github.com/maliknir/ahvtools)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+> [!IMPORTANT]
+> **Unofficial community tool.** AHVTools is not developed, endorsed or supported by Nutanix, so don't open Nutanix support cases for it; use [GitHub issues](https://github.com/maliknir/ahvtools/issues/new/choose) instead.
+> It is provided **"as is", without warranty of any kind, and you use it at your own risk** (see [LICENSE](LICENSE), sections 7–8).
+> AHVTools only *reads* from Prism, but its exports contain sensitive infrastructure data (names, IPs, MACs, serial numbers), so handle them accordingly.
+
 AHVTools connects read-only to **Prism Central** (v4 REST APIs, with v3 fallback) or to a standalone **Prism Element** (v2). It collects VMs, disks, NICs, hosts, clusters, storage containers, networks, images, volume groups, recovery points and protection policies. You can browse the results in a tabbed grid or export them to Excel, CSV, HTML or JSON. The tabs, command-line switches and helper utilities deliberately mirror RVTools, so VMware admins feel at home and existing scheduled scripts port with small edits.
 
 ```

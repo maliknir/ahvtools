@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Merge several AHVTools (or RVTools) xlsx exports into one workbook.
 
 Equivalent of RVToolsMergeExcelFiles.exe: sheets with the same name are

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Self-signed certificate helper (GUI remote mode and the mock Prism)."""
 
 from __future__ import annotations

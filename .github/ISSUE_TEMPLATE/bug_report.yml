@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
 name: Bug report
 description: Something is wrong, missing, or crashes
 title: "[bug] "

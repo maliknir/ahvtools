@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ahvtools"
-version = "1.2.1"
+version = "1.2.2"
 description = "RVTools-style inventory, export and health checks for Nutanix AHV (Prism Central v4/v3, Prism Element v2)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -19,7 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
-build = ["pyinstaller>=6"]
+build = ["pyinstaller>=6", "cyclonedx-bom>=5"]
+dev = ["pyflakes>=3", "reuse>=5"]
 
 [project.scripts]
 ahvtools = "ahvtools.cli:main"

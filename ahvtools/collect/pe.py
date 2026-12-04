@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Prism Element data that Prism Central does not expose: protection domains (PD), PD snapshots
 with their reclaimable space, and the authoritative vDisk -> storage container map.
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Thin REST client for Prism Central / Prism Element.
 
 Handles authentication (basic or API key), TLS options, retries, and the three

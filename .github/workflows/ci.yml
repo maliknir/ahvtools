@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked dependencies
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements/ci.lock
+          python -m pip install --no-deps --no-build-isolation .
+      - name: Tests
+        run: python -m pytest -q
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: python -m pyflakes ahvtools tests build_exe.py
+      - name: REUSE compliance
+        if: runner.os == 'Linux'
+        run: reuse lint
+      - name: Runtime lock matches build lock
+        if: runner.os == 'Linux'
+        shell: python
+        run: |
+          import re
+          pins = lambda f: dict(re.findall(r"^([a-z0-9_.-]+)==([^ \\\n]+)", open(f).read(), re.M))
+          ci, rt = pins("requirements/ci.lock"), pins("requirements/runtime.lock")
+          bad = {k: (v, ci.get(k)) for k, v in rt.items() if ci.get(k) != v}
+          assert not bad, f"runtime.lock and ci.lock disagree: {bad} - regenerate both (see CONTRIBUTING.md)"
+          print(f"{len(rt)} runtime pins match ci.lock")

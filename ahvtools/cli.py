@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Command line interface.
 
 Two styles are supported:
@@ -25,7 +28,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import TOOL_NAME, __version__
+from . import DISCLAIMER, DISCLAIMER_SHORT, TOOL_NAME, __version__
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
@@ -61,7 +64,7 @@ def _say(quiet: bool):
 def export_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="ahvtools", add_help=False,
-        description=f"{TOOL_NAME} {__version__} - RVTools-style inventory export for Nutanix AHV",
+        description=f"{TOOL_NAME} {__version__} - RVTools-style inventory export for Nutanix AHV\n\n{DISCLAIMER}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""commands (-c):
   ExportAll2xlsx | ExportAll2csv | ExportAll2html | ExportAll2json
@@ -119,7 +122,7 @@ environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""
     ap.add_argument("-quiet", dest="quiet", action="store_true")
     ap.add_argument("-debug", dest="debug", action="store_true")
     ap.add_argument("-h", "-help", "--help", action="help", help="show this help")
-    ap.add_argument("--version", action="version", version=f"{TOOL_NAME} {__version__}")
+    ap.add_argument("--version", action="version", version=f"{TOOL_NAME} {__version__}\n{DISCLAIMER_SHORT}")
     return ap
 
 

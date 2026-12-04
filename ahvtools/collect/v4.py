@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Collector for Prism Central v4 REST APIs (pc.2024.3 and later).
 
 Field access is deliberately defensive (g() with several candidate paths) because

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Live usage stats from the v3 groups API (available on every Prism Central).
 
 These are point-in-time values, the same kind of "quick stats" RVTools shows on

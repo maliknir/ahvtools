@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Defences against spreadsheet formula injection (CSV/Excel "DDE" injection).
 
 VM names, descriptions, categories etc. are controlled by anyone who can edit

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nir (maliknir)
+# SPDX-License-Identifier: Apache-2.0
+
 """Build a single-file executable (AHVTools.exe on Windows) with PyInstaller.
 
     pip install --require-hashes --no-deps -r requirements/ci.lock
