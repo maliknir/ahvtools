@@ -11,12 +11,12 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 
-from ahvtools.cli import main
-from ahvtools.export import write_csv, write_xlsx
-from ahvtools.merge import merge_xlsx
-from ahvtools.mock import make_server
-from ahvtools.safe import csv_safe
-from ahvtools.tabs import Tab
+from hcitools.cli import main
+from hcitools.export import write_csv, write_xlsx
+from hcitools.merge import merge_xlsx
+from hcitools.mock import make_server
+from hcitools.safe import csv_safe
+from hcitools.tabs import Tab
 
 EVIL = '=HYPERLINK("http://evil.example","click")'
 
@@ -84,7 +84,7 @@ def test_tls_verification_is_on_by_default(tmp_path, capsys):
 def test_gui_export_leaves_no_temp_files(tmp_path, monkeypatch):
     import tempfile
 
-    from ahvtools.gui import server as gs
+    from hcitools.gui import server as gs
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     mock, pc = _serve()

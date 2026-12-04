@@ -3,8 +3,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability (privately)
-    url: https://github.com/maliknir/ahvtools/security/advisories/new
+    url: https://github.com/maliknir/hcitools/security/advisories/new
     about: Please do not open public issues for security problems.
   - name: Nutanix product support
     url: https://portal.nutanix.com
-    about: AHVTools is a community tool. For problems with Prism, AHV or AOS themselves, contact Nutanix support.
+    about: HCITools is a community tool. For problems with Prism, AHV or AOS themselves, contact Nutanix support.

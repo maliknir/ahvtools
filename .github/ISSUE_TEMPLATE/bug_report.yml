@@ -8,13 +8,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing AHVTools! **Please do not attach full exports or screenshots with real names, IPs, serial numbers or credentials.** Redact anything sensitive. The warning messages below are usually all that's needed.
+        Thanks for testing HCITools! **Please do not attach full exports or screenshots with real names, IPs, serial numbers or credentials.** Redact anything sensitive. The warning messages below are usually all that's needed.
   - type: input
     id: version
     attributes:
-      label: AHVTools version
-      description: Output of `AHVTools --version`
-      placeholder: AHVTools 1.1.0
+      label: HCITools version
+      description: Output of `HCITools --version`
+      placeholder: HCITools 1.1.0
     validations:
       required: true
   - type: dropdown
@@ -66,14 +66,14 @@ body:
     attributes:
       label: Redacted diagnostics (optional, very helpful for empty/wrong columns)
       description: |
-        Run with `-Diagnostics` (CLI) or use *Export → Diagnostics for a bug report* (GUI), then drag the `AHVTools_diagnostics_*.json` file here. It holds only the shape of the API responses: names and IPs are removed, and IDs are hashed.
+        Run with `-Diagnostics` (CLI) or use *Export → Diagnostics for a bug report* (GUI), then drag the `HCITools_diagnostics_*.json` file here. It holds only the shape of the API responses: names and IPs are removed, and IDs are hashed.
   - type: textarea
     id: command
     attributes:
       label: Command line (CLI only)
       description: Remove passwords, tokens and API keys.
       render: shell
-      placeholder: AHVTools -s pc.lab -u viewer -c ExportAll2xlsx -NoVerifySSL -d .
+      placeholder: HCITools -s pc.lab -u viewer -c ExportAll2xlsx -NoVerifySSL -d .
   - type: input
     id: scale
     attributes:

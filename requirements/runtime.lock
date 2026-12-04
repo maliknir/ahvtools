@@ -351,7 +351,7 @@ cryptography==51.0.0 \
     --hash=sha256:febadd893784b9d2039eeda1454424775927a5b0b0615f9230c0b0fda08405ca
     # via
     #   -c <pins from requirements/ci.lock>
-    #   ahvtools (pyproject.toml)
+    #   hcitools (pyproject.toml)
     #   secretstorage
 et-xmlfile==2.0.0 \
     --hash=sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa \
@@ -395,7 +395,7 @@ keyring==25.7.0 \
     --hash=sha256:fe01bd85eb3f8fb3dd0405defdeac9a5b4f6f0439edbb3149577f244a2e8245b
     # via
     #   -c <pins from requirements/ci.lock>
-    #   ahvtools (pyproject.toml)
+    #   hcitools (pyproject.toml)
 more-itertools==11.2.1 \
     --hash=sha256:35a7377edd1dd6608dcb2cdf534ded55ea32d49448875ad042cd3f879fb1ded0 \
     --hash=sha256:cbf08fd0af284dc69718b9b76a8e6203df624d70209ea511e4219d350c856f63
@@ -408,7 +408,7 @@ openpyxl==3.1.5 \
     --hash=sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050
     # via
     #   -c <pins from requirements/ci.lock>
-    #   ahvtools (pyproject.toml)
+    #   hcitools (pyproject.toml)
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
@@ -426,7 +426,7 @@ requests==2.34.2 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via
     #   -c <pins from requirements/ci.lock>
-    #   ahvtools (pyproject.toml)
+    #   hcitools (pyproject.toml)
 secretstorage==3.5.0 ; sys_platform == 'linux' \
     --hash=sha256:0ce65888c0725fcb2c5bc0fdb8e5438eece02c523557ea40ce0703c266248137 \
     --hash=sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be

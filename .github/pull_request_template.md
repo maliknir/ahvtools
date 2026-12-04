@@ -5,7 +5,7 @@
 ## Checklist
 
 - [ ] Tests added or updated (the mock reproduces the API shape this change handles)
-- [ ] `pytest -q`, `pyflakes ahvtools tests` and `reuse lint` pass locally
+- [ ] `pytest -q`, `pyflakes hcitools tests` and `reuse lint` pass locally
 - [ ] RVTools column names unchanged, and new columns use RVTools names where a concept maps
 - [ ] Collection is still read-only
 - [ ] `CHANGELOG.md` updated under **Unreleased**

@@ -17,10 +17,10 @@ import threading
 import pytest
 from openpyxl import load_workbook
 
-from ahvtools.cli import main
-from ahvtools.collect.common import empty_inventory, new_vm
-from ahvtools.collect.linking import derive_policy_membership, link_disks_to_containers
-from ahvtools.mock import make_server
+from hcitools.cli import main
+from hcitools.collect.common import empty_inventory, new_vm
+from hcitools.collect.linking import derive_policy_membership, link_disks_to_containers
+from hcitools.mock import make_server
 
 
 @pytest.fixture(scope="module", params=["v4", "v3"])
@@ -89,7 +89,7 @@ def test_no_pe_switch(pc, tmp_path):
 def test_diagnostics_are_redacted(pc, tmp_path):
     api, server = pc
     _export(server, tmp_path, "-Diagnostics")
-    f = next(tmp_path.glob("AHVTools_diagnostics_*.json"))
+    f = next(tmp_path.glob("HCITools_diagnostics_*.json"))
     txt = f.read_text()
     d = json.loads(txt)
     assert d["samples"] and d["counts"]["vms"] == 80

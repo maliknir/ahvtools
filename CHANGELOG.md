@@ -1,10 +1,26 @@
 # Changelog
 
+HCITools was called **AHVTools** before version 2.0.0; entries below 2.0.0 use that name.
+
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-04
+
+### Changed
+- **Renamed from AHVTools to HCITools**, so the project name contains no vendor trademarks. This covers the command (`hcitools`), the Python package, the executables (`HCITools-*`), the export file names (`HCITools_*`), the environment variables (`HCITOOLS_*`), the settings folder (`~/.hcitools`, `%APPDATA%\HCITools`), the credential-store entries and new password tokens (`_HCIPWD`), and the repository (`maliknir/hcitools`).
+
+### Compatibility
+- Everything from 1.x keeps working:
+  - the `ahvtools` command (it prints a one-line rename notice)
+  - `AHVTOOLS_*` environment variables (`HCITOOLS_*` wins if both are set)
+  - the old settings folder, which is copied to the new location once on first run
+  - credentials saved under the old name
+  - `_AHVPWD1:` / `_AHVPWD2:` tokens
+  - links to the old GitHub URL, which redirect
 
 ## [1.2.2] - 2026-12-04
 
@@ -56,8 +72,9 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 - First release: RVTools-style tabs for Nutanix AHV via Prism Central v4 (v3 fallback) or Prism Element v2. Includes a GUI, an RVTools-compatible CLI, xlsx/csv/html/json exports, vHealth, merge, encrypt, sendmail, and a mock Prism Central.
 
-[Unreleased]: https://github.com/maliknir/ahvtools/compare/v1.2.2...HEAD
-[1.2.2]: https://github.com/maliknir/ahvtools/compare/v1.2.1...v1.2.2
-[1.2.1]: https://github.com/maliknir/ahvtools/compare/v1.2.0...v1.2.1
-[1.2.0]: https://github.com/maliknir/ahvtools/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/maliknir/ahvtools/releases/tag/v1.1.0
+[Unreleased]: https://github.com/maliknir/hcitools/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/maliknir/hcitools/compare/v1.2.2...v2.0.0
+[1.2.2]: https://github.com/maliknir/hcitools/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/maliknir/hcitools/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/maliknir/hcitools/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/maliknir/hcitools/releases/tag/v1.1.0

@@ -3,9 +3,9 @@
 
 """A mock Prism Central / Prism Element for demos and tests.
 
-    ahvtools mock -api v4 -port 9440      # PC with v4 + v3 APIs
-    ahvtools mock -api v3                 # older PC: v3 only (v4 returns 404)
-    ahvtools mock -api v2                 # standalone Prism Element: v1/v2 only
+    hcitools mock -api v4 -port 9440      # PC with v4 + v3 APIs
+    hcitools mock -api v3                 # older PC: v3 only (v4 returns 404)
+    hcitools mock -api v2                 # standalone Prism Element: v1/v2 only
 
 Credentials: admin / nutanix/4u, or API key "demo-key". Serves HTTPS with a
 throw-away self-signed certificate. Data is synthetic but shaped like the real

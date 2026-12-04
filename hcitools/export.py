@@ -42,7 +42,7 @@ def _cell(v: Any) -> Any:
 def default_filename(source: dict, ext: str) -> str:
     stamp = (source.get("collected_at") or dt.datetime.now()).strftime("%Y%m%d-%H%M%S")
     server = str(source.get("server") or "prism").replace(":", "_").replace("/", "_")
-    return f"AHVTools_{server}_{stamp}.{ext}"
+    return f"HCITools_{server}_{stamp}.{ext}"
 
 
 def metadata_rows(source: dict, extra: dict | None = None) -> list[tuple[str, Any]]:
@@ -110,9 +110,9 @@ def write_xlsx(tabs: dict[str, Tab], path: str | Path, source: dict, db_columns:
 
 
 # ---------------------------------------------------------------------- csv
-def write_csv(tabs: dict[str, Tab], directory: str | Path, prefix: str = "AHVTools_tab",
+def write_csv(tabs: dict[str, Tab], directory: str | Path, prefix: str = "HCITools_tab",
               db_columns: bool = False) -> list[Path]:
-    """One CSV per tab, named like RVTools' ExportAll2csv (RVTools_tabvInfo.csv -> AHVTools_tabvInfo.csv)."""
+    """One CSV per tab, named like RVTools' ExportAll2csv (RVTools_tabvInfo.csv -> HCITools_tabvInfo.csv)."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     out = []
@@ -163,13 +163,13 @@ def write_json(tabs: dict[str, Tab], path: str | Path, source: dict, inventory: 
 
 
 def viewer_template() -> str:
-    return resources.files("ahvtools.gui").joinpath("viewer.html").read_text(encoding="utf-8")
+    return resources.files("hcitools.gui").joinpath("viewer.html").read_text(encoding="utf-8")
 
 
 def write_html(tabs: dict[str, Tab], path: str | Path, source: dict, errors: list[dict] | None = None) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = json.dumps(tabs_payload(tabs, source, errors), default=str).replace("</", "<\\/")
-    html = viewer_template().replace("/*__AHV_DATA__*/null", data)
+    html = viewer_template().replace("/*__HCI_DATA__*/null", data)
     path.write_text(html, encoding="utf-8")
     return path

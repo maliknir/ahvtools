@@ -3,7 +3,7 @@
 
 import sys
 
-from ahvtools.cli import main
+from hcitools.cli import main
 
 if __name__ == "__main__":
     sys.exit(main())

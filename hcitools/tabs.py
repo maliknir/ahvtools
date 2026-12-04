@@ -8,7 +8,7 @@ Column names deliberately reuse RVTools' own names wherever the concept maps
 "OS according to the configuration file", "VM UUID", "Capacity MiB",
 "Consumed MiB", "Size MiB", "Reservation", ...). Tools that already import
 RVTools workbooks (Nutanix Sizer/Collector imports, Azure Migrate, rvcrunch,
-home-grown scripts) can therefore read AHVTools exports with little or no change.
+home-grown scripts) can therefore read HCITools exports with little or no change.
 """
 
 from __future__ import annotations

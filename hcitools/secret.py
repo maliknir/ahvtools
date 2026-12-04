@@ -5,13 +5,13 @@
 
 Preferred, in order of strength:
 
-1. OS credential store via ``ahvtools cred add`` (Windows Credential Manager,
+1. OS credential store via ``hcitools cred add`` (Windows Credential Manager,
    macOS Keychain, Linux Secret Service). Nothing secret ever appears in a script,
    a scheduled-task definition, shell history or the process list.
-2. ``_AHVPWD2:`` tokens from ``ahvtools encrypt`` on Windows: protected with DPAPI
+2. ``_HCIPWD2:`` tokens from ``hcitools encrypt`` on Windows: protected with DPAPI
    and bound to the Windows user account (and its password), like RVTools'
    encrypted passwords but with OS-grade key management.
-3. ``_AHVPWD1:`` tokens (Linux/macOS ``encrypt``, and tokens made by 1.0.0): only keep
+3. ``_HCIPWD1:`` tokens (Linux/macOS ``encrypt``, and tokens made by 1.0.0): only keep
    a password out of copied scripts. The key derives from the machine ID and user
    name, so another user on the same machine can recover it. Still accepted.
 """
@@ -28,11 +28,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-PREFIX_V1 = "_AHVPWD1:"
-PREFIX_V2 = "_AHVPWD2:"
+PREFIX_V1 = "_HCIPWD1:"
+PREFIX_V2 = "_HCIPWD2:"
+LEGACY_V1 = "_AHVPWD1:"  # tokens made by AHVTools 1.x - same keys, still accepted
+LEGACY_V2 = "_AHVPWD2:"
 PREFIX = PREFIX_V1  # backwards compatibility for imports
-SERVICE = "AHVTools"
+SERVICE = "HCITools"
+LEGACY_SERVICE = "AHVTools"
+# Key-derivation constants are deliberately unchanged by the rename, so 1.x tokens still decrypt.
 _DPAPI_ENTROPY = b"AHVTools credential v2"
+_V1_SALT = b"ahvtools-pwd-v1"
 
 
 class SecretError(Exception):
@@ -41,7 +46,16 @@ class SecretError(Exception):
 
 # =================================================================== tokens
 def is_token(value: str | None) -> bool:
-    return bool(value) and value.startswith((PREFIX_V1, PREFIX_V2))
+    return bool(value) and value.startswith((PREFIX_V1, PREFIX_V2, LEGACY_V1, LEGACY_V2))
+
+
+def _modern(token: str) -> str:
+    """Map a legacy _AHVPWDn: prefix to the current one (identical encryption)."""
+    if token.startswith(LEGACY_V1):
+        return PREFIX_V1 + token[len(LEGACY_V1):]
+    if token.startswith(LEGACY_V2):
+        return PREFIX_V2 + token[len(LEGACY_V2):]
+    return token
 
 
 def encrypt(password: str) -> str:
@@ -54,6 +68,7 @@ def encrypt(password: str) -> str:
 def decrypt(token: str) -> str:
     if not token:
         return token
+    token = _modern(token)
     if token.startswith(PREFIX_V2):
         if os.name != "nt":
             raise SecretError("This password token was made with Windows DPAPI and only works for the same "
@@ -62,7 +77,7 @@ def decrypt(token: str) -> str:
             return _dpapi_unprotect(base64.b64decode(token[len(PREFIX_V2):])).decode("utf-8")
         except OSError as exc:
             raise SecretError("Password token was created by another Windows user or on another machine - "
-                              "re-run 'ahvtools encrypt' as this user") from exc
+                              "re-run 'hcitools encrypt' as this user") from exc
     if token.startswith(PREFIX_V1):
         return _decrypt_v1(token)
     return token
@@ -88,7 +103,7 @@ def _dpapi_call(fn_name: str, data: bytes) -> bytes:
     CRYPTPROTECT_UI_FORBIDDEN = 0x1
     fn = getattr(crypt32, fn_name)
     if fn_name == "CryptProtectData":
-        ok = fn(ctypes.byref(data_in), "AHVTools", ctypes.byref(entropy), None, None,
+        ok = fn(ctypes.byref(data_in), "HCITools", ctypes.byref(entropy), None, None,
                 CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(out))
     else:
         ok = fn(ctypes.byref(data_in), None, ctypes.byref(entropy), None, None,
@@ -140,7 +155,7 @@ def _machine_id() -> str:
 
 def _v1_key() -> bytes:
     material = f"{_machine_id()}|{getpass.getuser()}".encode()
-    raw = hashlib.pbkdf2_hmac("sha256", material, b"ahvtools-pwd-v1", 200_000, dklen=32)
+    raw = hashlib.pbkdf2_hmac("sha256", material, _V1_SALT, 200_000, dklen=32)
     return base64.urlsafe_b64encode(raw)
 
 
@@ -157,7 +172,7 @@ def _decrypt_v1(token: str) -> str:
         return Fernet(_v1_key()).decrypt(token[len(PREFIX_V1):].encode()).decode()
     except InvalidToken as exc:
         raise SecretError("Encrypted password was created on another machine or by another user - "
-                          "re-run 'ahvtools encrypt' here") from exc
+                          "re-run 'hcitools encrypt' here") from exc
 
 
 # ========================================================= credential store
@@ -216,7 +231,7 @@ def store_available() -> tuple[bool, str]:
             ident += ".fail"
         if ".fail" in ident or ".null" in ident or ident.endswith("fail.keyring"):
             return False, ("No OS credential store is available here (headless Linux without Secret Service?). "
-                           "Use AHVTOOLS_API_KEY / AHVTOOLS_PASSWORD from a root-only file instead.")
+                           "Use HCITOOLS_API_KEY / HCITOOLS_PASSWORD from a root-only file instead.")
         return True, f"{type(backend).__module__}.{name}"
     except SecretError as exc:
         return False, str(exc)
@@ -238,7 +253,10 @@ def cred_get(server: str, user: str | None, apikey: bool = False) -> str | None:
     try:
         kr = _keyring()
         svc, name = _entry(server, user, apikey)
-        return kr.get_password(svc, name)
+        value = kr.get_password(svc, name)
+        if value is None:  # saved by AHVTools 1.x
+            value = kr.get_password(svc.replace(f"{SERVICE}:", f"{LEGACY_SERVICE}:", 1), name)
+        return value
     except Exception:  # noqa: BLE001 - no store / locked store: behave as "not found"
         return None
 
@@ -246,11 +264,13 @@ def cred_get(server: str, user: str | None, apikey: bool = False) -> str | None:
 def cred_delete(server: str, user: str | None, apikey: bool = False) -> bool:
     kr = _keyring()
     svc, name = _entry(server, user, apikey)
-    found = True
-    try:
-        kr.delete_password(svc, name)
-    except Exception:  # noqa: BLE001
-        found = False
+    found = False
+    for s in (svc, svc.replace(f"{SERVICE}:", f"{LEGACY_SERVICE}:", 1)):  # current and AHVTools 1.x entries
+        try:
+            kr.delete_password(s, name)
+            found = True
+        except Exception:  # noqa: BLE001
+            pass
     idx = _load_index()
     new = [e for e in idx if not (e["server"] == normalize_server(server) and e["user"] == name)]
     if len(new) != len(idx):

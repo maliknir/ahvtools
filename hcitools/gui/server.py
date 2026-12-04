@@ -160,7 +160,7 @@ def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None
                 self.wfile.write(html)
                 return
             if not self._authed(q):
-                return self._json(403, {"error": "bad or missing session token - reopen the URL printed by 'ahvtools gui'"})
+                return self._json(403, {"error": "bad or missing session token - reopen the URL printed by 'hcitools gui'"})
             if u.path == "/api/status":
                 with state.lock:
                     return self._json(200, {**state.job, "has_data": state.tabs is not None,
@@ -242,7 +242,7 @@ def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None
             if fmt == "diag":
                 from ..diagnostics import write as write_diag
                 path = write_diag(state.client, inv, tmp / default_filename(src, "json").replace(
-                    "AHVTools_", "AHVTools_diagnostics_"))
+                    "HCITools_", "HCITools_diagnostics_"))
                 return path, "application/json"
             if fmt == "csv" and len(tabs) == 1:
                 path = write_csv(tabs, tmp, db_columns=db)[0]
@@ -264,7 +264,7 @@ def make_handler(state: State, token: str, allowed_hosts: set[str] | None = None
             else:
                 name = default_filename(src, "xlsx")
                 if which != "all":
-                    name = name.replace("AHVTools_", f"AHVTools_{which}_")
+                    name = name.replace("HCITools_", f"HCITools_{which}_")
                 path = write_xlsx(tabs, tmp / name, src, db_columns=db, errors=errs)
                 ctype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             return path, ctype

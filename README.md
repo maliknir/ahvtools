@@ -1,21 +1,23 @@
-# AHVTools
+# HCITools
 
-RVTools-style inventory, export and health checks for **Nutanix AHV**.
+RVTools-style inventory, export and health checks for **Nutanix AHV** clusters.
 
-[![CI](https://github.com/maliknir/ahvtools/actions/workflows/ci.yml/badge.svg)](https://github.com/maliknir/ahvtools/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/maliknir/ahvtools/badge)](https://scorecard.dev/viewer/?uri=github.com/maliknir/ahvtools)
+> **Formerly AHVTools.** The project was renamed in 2.0.0 so that its name contains no vendor trademarks. Existing setups keep working: the `ahvtools` command, `AHVTOOLS_*` environment variables, the `~/.ahvtools` settings folder, saved credentials and `_AHVPWD` password tokens are all still accepted.
+
+[![CI](https://github.com/maliknir/hcitools/actions/workflows/ci.yml/badge.svg)](https://github.com/maliknir/hcitools/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/maliknir/hcitools/badge)](https://scorecard.dev/viewer/?uri=github.com/maliknir/hcitools)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 > [!IMPORTANT]
-> **Unofficial community tool.** AHVTools is not developed, endorsed or supported by Nutanix, so don't open Nutanix support cases for it; use [GitHub issues](https://github.com/maliknir/ahvtools/issues/new/choose) instead.
+> **Unofficial community tool.** HCITools is not developed, endorsed or supported by Nutanix, so don't open Nutanix support cases for it; use [GitHub issues](https://github.com/maliknir/hcitools/issues/new/choose) instead.
 > It is provided **"as is", without warranty of any kind, and you use it at your own risk** (see [LICENSE](LICENSE), sections 7–8).
-> AHVTools only *reads* from Prism, but its exports contain sensitive infrastructure data (names, IPs, MACs, serial numbers), so handle them accordingly.
+> HCITools only *reads* from Prism, but its exports contain sensitive infrastructure data (names, IPs, MACs, serial numbers), so handle them accordingly.
 
-AHVTools connects read-only to **Prism Central** (v4 REST APIs, with v3 fallback) or to a standalone **Prism Element** (v2). It collects VMs, disks, NICs, hosts, clusters, storage containers, networks, images, volume groups, recovery points and protection policies. You can browse the results in a tabbed grid or export them to Excel, CSV, HTML or JSON. The tabs, command-line switches and helper utilities deliberately mirror RVTools, so VMware admins feel at home and existing scheduled scripts port with small edits.
+HCITools connects read-only to **Prism Central** (v4 REST APIs, with v3 fallback) or to a standalone **Prism Element** (v2). It collects VMs, disks, NICs, hosts, clusters, storage containers, networks, images, volume groups, recovery points and protection policies. You can browse the results in a tabbed grid or export them to Excel, CSV, HTML or JSON. The tabs, command-line switches and helper utilities deliberately mirror RVTools, so VMware admins feel at home and existing scheduled scripts port with small edits.
 
 ```
-ahvtools                                   # opens the GUI (like double-clicking RVTools.exe)
-ahvtools -s pc.lab.local -u admin -p *** -c ExportAll2xlsx -d C:\Exports
+hcitools                                   # opens the GUI (like double-clicking RVTools.exe)
+hcitools -s pc.lab.local -u admin -p *** -c ExportAll2xlsx -d C:\Exports
 ```
 
 ---
@@ -23,31 +25,31 @@ ahvtools -s pc.lab.local -u admin -p *** -c ExportAll2xlsx -d C:\Exports
 ## Install
 
 ```bash
-pip install .                 # Python 3.9+; installs the `ahvtools` command
-python build_exe.py           # optional: single-file AHVTools.exe / binary (needs pip install .[build])
+pip install .                 # Python 3.9+; installs the `hcitools` command
+python build_exe.py           # optional: single-file HCITools.exe / binary (needs pip install .[build])
 ```
 
-**Prebuilt executables:** the *build-executables* workflow (Actions tab, or push a tag such as `v1.1.0`) runs the tests on Windows, Linux and macOS and builds `AHVTools-windows-x64.exe`, `AHVTools-linux-x64` and `AHVTools-macos-arm64` from hash-locked dependencies (`requirements/ci.lock`). Tagged builds are published as a GitHub Release with a `SHA256SUMS` file. The executable needs no Python. Double-click it to open the GUI, or run it with arguments to use the CLI.
+**Prebuilt executables:** the *build-executables* workflow (Actions tab, or push a tag such as `v1.1.0`) runs the tests on Windows, Linux and macOS and builds `HCITools-windows-x64.exe`, `HCITools-linux-x64` and `HCITools-macos-arm64` from hash-locked dependencies (`requirements/ci.lock`). Tagged builds are published as a GitHub Release with a `SHA256SUMS` file. The executable needs no Python. Double-click it to open the GUI, or run it with arguments to use the CLI.
 
 **Verifying a download.** Every executable carries a signed build-provenance attestation, which proves it was built by this repository's workflow from a specific commit:
 
 ```bash
-gh attestation verify AHVTools-windows-x64.exe --repo maliknir/ahvtools
-gh attestation verify AHVTools-windows-x64.exe --repo maliknir/ahvtools --bundle AHVTools-windows-x64.exe.sigstore.json   # offline
-sha256sum -c SHA256SUMS            # PowerShell: Get-FileHash AHVTools-windows-x64.exe
+gh attestation verify HCITools-windows-x64.exe --repo maliknir/hcitools
+gh attestation verify HCITools-windows-x64.exe --repo maliknir/hcitools --bundle HCITools-windows-x64.exe.sigstore.json   # offline
+sha256sum -c SHA256SUMS            # PowerShell: Get-FileHash HCITools-windows-x64.exe
 ```
 
 The .exe is not Authenticode-signed, so Windows SmartScreen warns on first run (*More info → Run anyway*). To remove the warning, the workflow can sign with a code-signing certificate (e.g. Azure Trusted Signing or SignPath, which is free for open source); add the certificate as a repository secret and a signing step before *Attest build provenance*.
 
 Dependencies: `requests`, `openpyxl`, `cryptography`.
 
-**Permissions:** a **Prism Viewer** account is enough, since the tool only reads. On pc.2024.3+ you can use a service account with an **API key** instead of a password (stored with `ahvtools cred add -s <pc> -apikey`, used with `-passthroughAuth`).
+**Permissions:** a **Prism Viewer** account is enough, since the tool only reads. On pc.2024.3+ you can use a service account with an **API key** instead of a password (stored with `hcitools cred add -s <pc> -apikey`, used with `-passthroughAuth`).
 
 ---
 
-## Tabs (RVTools → AHVTools)
+## Tabs (RVTools → HCITools)
 
-| AHVTools | RVTools equivalent | Content |
+| HCITools | RVTools equivalent | Content |
 |---|---|---|
 | **vInfo** | vInfo | One row per VM: power state, vCPU/memory, provisioned and in-use storage, IPs, networks, firmware/Secure Boot/vTPM, project, owner, categories, protection, cluster/host, OS |
 | **vCPU** | vCPU | Sockets × cores × threads, live CPU %, vNUMA, hard pinning, CPU passthrough |
@@ -73,7 +75,7 @@ Dependencies: `requests`, `openpyxl`, `cryptography`.
 | **vSource** | vSource | Connection and collection metadata |
 | **vMetaData** (xlsx) | vMetaData | Tool version, timestamps, collection warnings |
 
-**Compatibility by design:** wherever a concept maps, columns keep RVTools' exact names (`VM`, `Powerstate`, `Template`, `CPUs`, `Memory`, `Provisioned MiB`, `In Use MiB`, `OS according to the configuration file`, `VM UUID`, `Capacity MiB`, `Consumed MiB`, `Size MiB`, `Reservation`, `Datacenter`, `Cluster`, `Host`, `# Cores`, `vCPUs per Core` …). That means tools that already import RVTools workbooks (sizing tools, Azure Migrate's RVTools import, rvcrunch, in-house scripts) can usually read AHVTools exports unchanged. `Datacenter` holds the Prism Central name (override it with `-dc`).
+**Compatibility by design:** wherever a concept maps, columns keep RVTools' exact names (`VM`, `Powerstate`, `Template`, `CPUs`, `Memory`, `Provisioned MiB`, `In Use MiB`, `OS according to the configuration file`, `VM UUID`, `Capacity MiB`, `Consumed MiB`, `Size MiB`, `Reservation`, `Datacenter`, `Cluster`, `Host`, `# Cores`, `vCPUs per Core` …). That means tools that already import RVTools workbooks (sizing tools, Azure Migrate's RVTools import, rvcrunch, in-house scripts) can usually read HCITools exports unchanged. `Datacenter` holds the Prism Central name (override it with `-dc`).
 
 ---
 
@@ -100,13 +102,13 @@ Dependencies: `requests`, `openpyxl`, `cryptography`.
 | Legacy BIOS VMs | off |
 | Any collection step that failed (shown as Info, so gaps are visible) | always |
 
-Thresholds live in `~/.ahvtools/preferences.json` (`%APPDATA%\AHVTools\` on Windows). Edit them in the GUI under **Preferences**, or pass a file with `-prefs`.
+Thresholds live in `~/.hcitools/preferences.json` (`%APPDATA%\HCITools\` on Windows). Edit them in the GUI under **Preferences**, or pass a file with `-prefs`.
 
 ---
 
 ## GUI
 
-`ahvtools` (no arguments) or `ahvtools gui` starts a local web UI on `127.0.0.1` and opens your browser. It provides:
+`hcitools` (no arguments) or `hcitools gui` starts a local web UI on `127.0.0.1` and opens your browser. It provides:
 
 * Connect dialog (server, user/password **or** API key, API selection, TLS verification (on by default), exclude annotations/categories, skip stats)
 * A tab strip like RVTools, with row counts and a critical-findings badge on vHealth
@@ -127,7 +129,7 @@ The **HTML export** is a self-contained offline copy of the same viewer. You can
 ## Command line (RVTools-compatible)
 
 ```
-ahvtools -s <server[:port]> [-u <user>] [-p <token>] [-passthroughAuth]
+hcitools -s <server[:port]> [-u <user>] [-p <token>] [-passthroughAuth]
          [-c <command>] [-d <dir>] [-f <file>] [options]
 ```
 
@@ -135,11 +137,11 @@ ahvtools -s <server[:port]> [-u <user>] [-p <token>] [-passthroughAuth]
 |---|---|---|
 | `-s` | Prism Central / Prism Element FQDN or IP (port 9440 assumed) | same |
 | `-u` | user name. Can be omitted if exactly one user (or an API key) is stored for the server | same |
-| `-p` | token from `ahvtools encrypt` (a plain password works but prints a warning). If omitted: `AHVTOOLS_PASSWORD`, then the OS credential store, then a prompt | same |
-| `-passthroughAuth` | API key from `AHVTOOLS_API_KEY` or the OS credential store, with no secret on the command line | Windows SSO |
+| `-p` | token from `hcitools encrypt` (a plain password works but prints a warning). If omitted: `HCITOOLS_PASSWORD`, then the OS credential store, then a prompt | same |
+| `-passthroughAuth` | API key from `HCITOOLS_API_KEY` or the OS credential store, with no secret on the command line | Windows SSO |
 | `-apikey` | PC service-account API key given on the command line (prints a warning; prefer `cred add -apikey`) | – |
 | `-c` | `ExportAll2xlsx` (default), `ExportAll2csv`, `ExportAll2html`, `ExportAll2json`, `Export<Tab>2xlsx`, `Export<Tab>2csv`, … | same pattern |
-| `-d` `-f` | output directory / file name (csv: one `AHVTools_tab<Tab>.csv` per tab) | same |
+| `-d` `-f` | output directory / file name (csv: one `HCITools_tab<Tab>.csv` per tab) | same |
 | `-ExcludeCustomAnnotations` | drop VM descriptions (Annotation columns) | same |
 | `-ExcludeTags` | drop categories (Categories column, vCategory tab) | same |
 | `-DBColumnNames` | `vm_uuid` instead of `VM UUID`, for database loads | same |
@@ -157,12 +159,12 @@ Switches are case-insensitive, and an en dash pasted from documentation (`–u`)
 ### Helper utilities (equivalents of the RVTools helper programs)
 
 ```bash
-ahvtools cred add -s pc.lab -u svc_ahvtools           # store a password in the OS credential store (prompted)
-ahvtools cred add -s pc.lab -apikey                   # store an API key;  cred list | remove | check
-ahvtools encrypt                                      # RVToolsPasswordEncryption: DPAPI token on Windows
-ahvtools merge -input "a.xlsx;b.xlsx" -output all.xlsx   # RVToolsMergeExcelFiles (adds a 'Source file' column)
-ahvtools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom ahv@corp -Attachment all.xlsx   # RVToolsSendMail
-ahvtools mock -api v4 -port 9440                      # demo Prism (admin / nutanix/4u, or API key demo-key)
+hcitools cred add -s pc.lab -u svc_hcitools           # store a password in the OS credential store (prompted)
+hcitools cred add -s pc.lab -apikey                   # store an API key;  cred list | remove | check
+hcitools encrypt                                      # RVToolsPasswordEncryption: DPAPI token on Windows
+hcitools merge -input "a.xlsx;b.xlsx" -output all.xlsx   # RVToolsMergeExcelFiles (adds a 'Source file' column)
+hcitools sendmail -SMTPserver smtp.corp -Mailto ops@corp -Mailfrom ahv@corp -Attachment all.xlsx   # RVToolsSendMail
+hcitools mock -api v4 -port 9440                      # demo Prism (admin / nutanix/4u, or API key demo-key)
 ```
 
 ### Scheduling
@@ -171,21 +173,21 @@ Windows (PowerShell + Task Scheduler), several Prism Centrals merged into one fi
 
 ```powershell
 # one-time, logged on as the account the scheduled task runs as:
-#   ahvtools cred add -s pc-tlv.corp -u svc_ahvtools
-#   ahvtools cred add -s pc-hfa.corp -u svc_ahvtools
+#   hcitools cred add -s pc-tlv.corp -u svc_hcitools
+#   hcitools cred add -s pc-hfa.corp -u svc_hcitools
 $out  = "D:\Exports\$(Get-Date -f yyyyMMdd)"
 foreach ($pc in "pc-tlv.corp","pc-hfa.corp") {
-  ahvtools -s $pc -u svc_ahvtools -c ExportAll2xlsx -d $out -f "$pc.xlsx" -quiet   # no secret in the script
+  hcitools -s $pc -u svc_hcitools -c ExportAll2xlsx -d $out -f "$pc.xlsx" -quiet   # no secret in the script
 }
-ahvtools merge -input ((Get-ChildItem $out\*.xlsx).FullName -join ';') -output "$out\all.xlsx"
-ahvtools sendmail -SMTPserver smtp.corp -Mailto "infra@corp" -Mailfrom "ahvtools@corp" -Attachment "$out\all.xlsx"
+hcitools merge -input ((Get-ChildItem $out\*.xlsx).FullName -join ';') -output "$out\all.xlsx"
+hcitools sendmail -SMTPserver smtp.corp -Mailto "infra@corp" -Mailfrom "hcitools@corp" -Attachment "$out\all.xlsx"
 ```
 
 Linux cron:
 
 ```cron
 # headless servers usually have no Secret Service: keep the key in a file only the cron user can read (chmod 600)
-15 6 * * 1-5  . $HOME/.ahvtools/env && /usr/local/bin/ahvtools -s pc.lab -passthroughAuth -c ExportAll2xlsx -d /srv/exports -quiet
+15 6 * * 1-5  . $HOME/.hcitools/env && /usr/local/bin/hcitools -s pc.lab -passthroughAuth -c ExportAll2xlsx -d /srv/exports -quiet
 ```
 
 ---
@@ -214,10 +216,10 @@ Linux cron:
 * **TLS is verified by default.** If your PC uses an internal CA, pass it with `-CACert`. `-NoVerifySSL` (GUI: untick *Verify TLS certificate*) exists for lab systems with self-signed certificates, and it prints a warning.
 * **No formula injection.** VM names, descriptions and categories can be set by anyone who can edit a VM. In .xlsx exports (including `merge` output) no cell is ever written as a formula, so text such as `=HYPERLINK(...)` stays inert text. In CSV exports, values starting with `= + - @` are prefixed with `'` (OWASP guidance).
 * **Credentials, strongest first:**
-  1. **OS credential store** (`ahvtools cred add`): Windows Credential Manager, macOS Keychain or Linux Secret Service. Scripts then contain no secret at all.
-  2. **`ahvtools encrypt` on Windows:** a `_AHVPWD2:` token protected by **DPAPI** and bound to the Windows account that created it.
-  3. `AHVTOOLS_PASSWORD` / `AHVTOOLS_API_KEY` from a file only the job's user can read.
-  4. `_AHVPWD1:` tokens (Linux/macOS `encrypt`, or tokens made by 1.0.0): these only keep a password out of copied scripts, since another user on the same machine can recover it.
+  1. **OS credential store** (`hcitools cred add`): Windows Credential Manager, macOS Keychain or Linux Secret Service. Scripts then contain no secret at all.
+  2. **`hcitools encrypt` on Windows:** a `_HCIPWD2:` token protected by **DPAPI** and bound to the Windows account that created it.
+  3. `HCITOOLS_PASSWORD` / `HCITOOLS_API_KEY` from a file only the job's user can read.
+  4. `_HCIPWD1:` tokens (Linux/macOS `encrypt`, or tokens made by 1.0.0): these only keep a password out of copied scripts, since another user on the same machine can recover it.
   5. Plain `-p` / `-apikey`: still works for compatibility, but prints a warning because it lands in shell history and the process list.
 * **GUI:**
   * Listens on 127.0.0.1 only. A non-loopback bind needs `-AllowRemote` and is HTTPS-only.
@@ -244,22 +246,22 @@ Linux cron:
 
 * **EC recovery points** (Leap / protection policies) come from Prism Central. Nutanix's APIs don't report their reclaimable space, so that column stays empty for them.
 * **PD snapshots** come from each cluster. *Reclaimable MiB* is Nutanix's `exclusive_usage_in_bytes`, which is the space freed if **only that snapshot** is deleted. Data shared between snapshots isn't counted for any one of them, so a protection domain's total exclusive usage (shown in vProtection) can be larger than the sum of its snapshots.
-* To read PD data, AHVTools uses Prism Central's proxy, or connects to each cluster's virtual IP with the same user/password. Use `-NoPE` to skip this, or `-PEProxyOnly` to never connect to clusters directly. With API-key login only the proxy can be used. How each cluster was reached is shown in vSource.
+* To read PD data, HCITools uses Prism Central's proxy, or connects to each cluster's virtual IP with the same user/password. Use `-NoPE` to skip this, or `-PEProxyOnly` to never connect to clusters directly. With API-key login only the proxy can be used. How each cluster was reached is shown in vSource.
 
 ## Feedback and bug reports
 
-Please open an issue at https://github.com/maliknir/ahvtools/issues/new/choose. The bug form asks for the AHVTools version, Prism Central / AOS version, the API used and the **Collection warning** rows from the vHealth tab, which is usually everything needed to fix a field mapping. If a column is empty or wrong, also attach the **redacted diagnostics file** (`-Diagnostics` on the CLI, or *Export → Diagnostics for a bug report* in the GUI). It contains only the structure of the API responses: names, IPs and MACs are removed and IDs are replaced by hashes. **Don't attach full exports**, because they contain IPs, MACs and serial numbers. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+Please open an issue at https://github.com/maliknir/hcitools/issues/new/choose. The bug form asks for the HCITools version, Prism Central / AOS version, the API used and the **Collection warning** rows from the vHealth tab, which is usually everything needed to fix a field mapping. If a column is empty or wrong, also attach the **redacted diagnostics file** (`-Diagnostics` on the CLI, or *Export → Diagnostics for a bug report* in the GUI). It contains only the structure of the API responses: names, IPs and MACs are removed and IDs are replaced by hashes. **Don't attach full exports**, because they contain IPs, MACs and serial numbers. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-AHVTools is an independent community project and is not affiliated with, endorsed by or supported by Nutanix, Dell or Robware. Nutanix, AHV and Prism are trademarks of Nutanix, Inc., and RVTools is a trademark of its owner. These names are used only to describe compatibility.
+HCITools is an independent community project and is not affiliated with, endorsed by or supported by Nutanix, Dell or Robware. Nutanix, AHV and Prism are trademarks of Nutanix, Inc., and RVTools is a trademark of its owner. These names are used only to describe compatibility.
 
 ## Development
 
 ```bash
 pip install .[test]
 pytest -q                      # runs v4, v3 and v2 collectors end-to-end against the mock Prism
-ahvtools mock &                # then: ahvtools -s 127.0.0.1 -u admin -p nutanix/4u
+hcitools mock &                # then: hcitools -s 127.0.0.1 -u admin -p nutanix/4u
 ```

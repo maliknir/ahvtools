@@ -20,7 +20,7 @@ from typing import Any, Callable, Iterator
 
 import requests
 
-log = logging.getLogger("ahvtools")
+log = logging.getLogger("hcitools")
 
 
 class ApiError(Exception):

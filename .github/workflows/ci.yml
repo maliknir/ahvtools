@@ -39,7 +39,7 @@ jobs:
         run: python -m pytest -q
       - name: Lint
         if: runner.os == 'Linux'
-        run: python -m pyflakes ahvtools tests build_exe.py
+        run: python -m pyflakes hcitools tests build_exe.py
       - name: REUSE compliance
         if: runner.os == 'Linux'
         run: reuse lint

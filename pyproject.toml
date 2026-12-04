@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ahvtools"
-version = "1.2.2"
+name = "hcitools"
+version = "2.0.0"
 description = "RVTools-style inventory, export and health checks for Nutanix AHV (Prism Central v4/v3, Prism Element v2)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -23,10 +23,11 @@ build = ["pyinstaller>=6", "cyclonedx-bom>=5"]
 dev = ["pyflakes>=3", "reuse>=5"]
 
 [project.scripts]
-ahvtools = "ahvtools.cli:main"
+hcitools = "hcitools.cli:main"
+ahvtools = "hcitools.cli:main_legacy"   # former name (AHVTools 1.x), kept for existing scripts
 
 [tool.setuptools.packages.find]
-include = ["ahvtools*"]
+include = ["hcitools*"]
 
 [tool.setuptools.package-data]
-"ahvtools.gui" = ["viewer.html"]
+"hcitools.gui" = ["viewer.html"]

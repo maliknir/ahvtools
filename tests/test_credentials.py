@@ -14,9 +14,9 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
-from ahvtools import secret
-from ahvtools.cli import main
-from ahvtools.mock import make_server
+from hcitools import secret
+from hcitools.cli import main
+from hcitools.mock import make_server
 
 
 class MemoryKeyring(KeyringBackend):
@@ -38,8 +38,10 @@ class MemoryKeyring(KeyringBackend):
 
 @pytest.fixture
 def memkeyring(tmp_path, monkeypatch):
-    monkeypatch.setenv("AHVTOOLS_HOME", str(tmp_path / "home"))
-    for v in ("AHVTOOLS_PASSWORD", "AHVTOOLS_API_KEY", "AHVTOOLS_USER"):
+    monkeypatch.setenv("HCITOOLS_HOME", str(tmp_path / "home"))
+    for v in ("PASSWORD", "API_KEY", "USER", "HOME"):
+        monkeypatch.delenv("AHVTOOLS_" + v, raising=False)
+    for v in ("HCITOOLS_PASSWORD", "HCITOOLS_API_KEY", "HCITOOLS_USER"):
         monkeypatch.delenv(v, raising=False)
     old = keyring.get_keyring()
     kr = MemoryKeyring()
@@ -63,7 +65,7 @@ def _stdin(monkeypatch, text):
 def test_cred_add_list_use_remove(memkeyring, pc, tmp_path, monkeypatch, capsys):
     _stdin(monkeypatch, "nutanix/4u\n")
     assert main(["cred", "add", "-s", f"https://{pc}/", "-u", "admin", "-stdin"]) == 0
-    assert ("AHVTools:" + pc, "admin") in memkeyring.store
+    assert ("HCITools:" + pc, "admin") in memkeyring.store
     capsys.readouterr()
     assert main(["cred", "list"]) == 0
     out = capsys.readouterr().out
@@ -123,7 +125,7 @@ def test_dpapi_rejects_tampering():
 
 @pytest.mark.skipif(os.name != "nt", reason="real Windows Credential Manager only on Windows")
 def test_windows_credential_manager_roundtrip(tmp_path, monkeypatch):
-    monkeypatch.setenv("AHVTOOLS_HOME", str(tmp_path))
+    monkeypatch.setenv("HCITOOLS_HOME", str(tmp_path))
     ok, info = secret.store_available()
     assert ok, info
     secret.cred_set("ci-test.invalid", "ci-user", "s3cret")
@@ -136,14 +138,14 @@ def test_windows_credential_manager_roundtrip(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------- GUI
 def test_gui_refuses_remote_bind_without_flag(capsys):
-    from ahvtools.gui.server import serve
+    from hcitools.gui.server import serve
 
     assert serve("0.0.0.0", 0, open_browser=False) == 2
     assert "AllowRemote" in capsys.readouterr().err
 
 
 def _gui(state, allowed=None):
-    from ahvtools.gui import server as gs
+    from hcitools.gui import server as gs
 
     httpd = gs.ThreadingHTTPServer(("127.0.0.1", 0), gs.make_handler(state, "tok"))
     port = httpd.server_address[1]
@@ -153,7 +155,7 @@ def _gui(state, allowed=None):
 
 
 def test_gui_headers_and_dns_rebinding_guard(memkeyring):
-    from ahvtools.gui import server as gs
+    from hcitools.gui import server as gs
 
     httpd, base = _gui(gs.State())
     try:
@@ -174,14 +176,14 @@ def test_gui_headers_and_dns_rebinding_guard(memkeyring):
 
 
 def test_gui_remember_saves_only_after_success(memkeyring, pc):
-    from ahvtools.gui import server as gs
+    from hcitools.gui import server as gs
 
     st = gs.State()
     gs._collect_job(st, {"server": pc, "user": "admin", "password": "wrong", "verify": False, "remember": True})
     assert st.job["error"] and memkeyring.store == {}
     st = gs.State()
     gs._collect_job(st, {"server": pc, "user": "admin", "password": "nutanix/4u", "verify": False, "remember": True})
-    assert st.tabs and memkeyring.store[("AHVTools:" + pc, "admin")] == "nutanix/4u"
+    assert st.tabs and memkeyring.store[("HCITools:" + pc, "admin")] == "nutanix/4u"
     # next time: no password typed, the stored one is used
     st = gs.State()
     gs._collect_job(st, {"server": pc, "user": "admin", "password": "", "verify": False})

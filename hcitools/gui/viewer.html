@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AHVTools</title>
+<title>HCITools</title>
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --ink:#18202c; --muted:#5d6b7e; --line:#dde3ea; --line2:#eef1f5;
@@ -120,7 +120,7 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
 </head>
 <body>
 <header>
-  <div class="logo"><div class="logo-mark">AHV</div>AHVTools <small id="ver"></small></div>
+  <div class="logo"><div class="logo-mark">HCI</div>HCITools <small id="ver"></small></div>
   <div class="conn"><span class="dot" id="dot"></span><span id="connText">Not connected</span></div>
   <div class="spacer"></div>
   <button class="hbtn primary live-only" id="btnConnect">Connect…</button>
@@ -159,7 +159,7 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
   <div class="pager"><button class="tbtn" id="prev">‹</button><span id="pageInfo"></span><button class="tbtn" id="next">›</button></div>
 </div>
 <main id="main"><div class="empty" id="empty"><div><h2>No data yet</h2><div id="emptyMsg">Connect to Prism Central to collect the inventory.</div></div></div></main>
-<footer id="status"><span>AHVTools · Unofficial community tool · not supported by Nutanix · use at your own risk</span></footer>
+<footer id="status"><span>HCITools · Unofficial community tool · not supported by Nutanix · use at your own risk</span></footer>
 
 <!-- Connect dialog -->
 <div class="modal-bg" id="mConnect"><div class="modal">
@@ -202,14 +202,14 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
 
 <!-- Help dialog -->
 <div class="modal-bg" id="mHelp"><div class="modal">
-  <h3>AHVTools</h3>
+  <h3>HCITools</h3>
   <div class="sub">RVTools-style inventory and health checks for Nutanix AHV.</div>
   <div class="body help">
-    <p class="disc-box"><b>Unofficial community tool.</b> AHVTools is not developed, endorsed or supported by Nutanix, so don't open Nutanix support cases for it; report problems at <a href="https://github.com/maliknir/ahvtools/issues" target="_blank" rel="noopener noreferrer">github.com/maliknir/ahvtools</a>. It is provided "as is", without warranty of any kind (Apache License 2.0), and you use it at your own risk. Exports contain sensitive infrastructure data, so handle them accordingly.</p>
+    <p class="disc-box"><b>Unofficial community tool.</b> HCITools is not developed, endorsed or supported by Nutanix, so don't open Nutanix support cases for it; report problems at <a href="https://github.com/maliknir/hcitools/issues" target="_blank" rel="noopener noreferrer">github.com/maliknir/hcitools</a>. It is provided "as is", without warranty of any kind (Apache License 2.0), and you use it at your own risk. Exports contain sensitive infrastructure data, so handle them accordingly.</p>
     <p><b>Tabs</b> mirror RVTools (vInfo, vCPU, vMemory, vDisk, vPartition, vNetwork, vHost, vCluster, vHealth…). Where a concept maps, columns keep RVTools' exact names, so tools that read RVTools workbooks can read these exports too.</p>
     <p><b>Filtering:</b> type in the filter box (every word must match somewhere in the row), or enable <i>Column filters</i> for per-column matching. Click a column header to sort, and click again to reverse.</p>
-    <p><b>Command line</b> (for scheduled tasks):<br><code>ahvtools -s pc.lab -u admin -p &lt;pwd|token&gt; -c ExportAll2xlsx -d /exports</code><br>
-    <code>ahvtools encrypt</code> creates a machine-bound password token · <code>ahvtools merge -input a.xlsx;b.xlsx -output all.xlsx</code></p>
+    <p><b>Command line</b> (for scheduled tasks):<br><code>hcitools -s pc.lab -u admin -p &lt;pwd|token&gt; -c ExportAll2xlsx -d /exports</code><br>
+    <code>hcitools encrypt</code> creates a machine-bound password token · <code>hcitools merge -input a.xlsx;b.xlsx -output all.xlsx</code></p>
     <p><b>vPartition</b> shows storage-layer consumption (bytes written by the VM), not in-guest file-system usage: AHV doesn't expose guest partitions through its APIs.</p>
   </div>
   <div class="foot"><button class="mbtn primary" data-close>Close</button></div>
@@ -217,7 +217,7 @@ body.static .live-only{display:none} body.static .static-only{display:initial}
 <div class="toast" id="toast"></div>
 
 <script>
-const EMBED = /*__AHV_DATA__*/null;
+const EMBED = /*__HCI_DATA__*/null;
 const PAGE = 500;
 const S = {data:null, tab:null, sort:{}, q:"", colq:{}, page:0, onlyOn:false, hideEmpty:false, colFilters:false, token:null, last:null};
 const $ = s => document.querySelector(s);
@@ -384,7 +384,7 @@ function exportView(){
   const q=v=>{ if(v==null) return ""; let s=String(v); if(typeof v==="string" && /^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
   const csv="﻿"+[t.columns.map(q).join(",")].concat(rows.map(r=>r.map(q).join(","))).join("\r\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download=`AHVTools_${t.name}_filtered.csv`; a.click(); toast(`Exported ${rows.length} rows`);
+  a.download=`HCITools_${t.name}_filtered.csv`; a.click(); toast(`Exported ${rows.length} rows`);
 }
 
 // modal plumbing
@@ -393,7 +393,7 @@ document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.close
 $("#btnHelp").onclick = () => openM("#mHelp");
 
 // --------------------------------------------------------------- connect
-const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("ahvtools.conn")||"{}"); }catch(e){ return {}; } })();
+const saved = (()=>{ try{ return JSON.parse(localStorage.getItem("hcitools.conn")||localStorage.getItem("ahvtools.conn")||"{}"); }catch(e){ return {}; } })();
 for(const [k,id] of [["server","#cServer"],["user","#cUser"],["api","#cApi"],["timeout","#cTimeout"]]) if(saved[k]) $(id).value=saved[k];
 for(const [k,id] of [["nostats","#cNoStats"],["exclude_annotations","#cExAnnot"],["exclude_tags","#cExTags"]]) $(id).checked=!!saved[k];
 $("#cVerify").checked = saved.verify !== false;  // secure by default
@@ -422,7 +422,7 @@ $("#cGo").onclick = () => {
              exclude_annotations:$("#cExAnnot").checked, exclude_tags:$("#cExTags").checked, remember:$("#cRemember").checked, nope:!$("#cPE").checked};
   if(!p.server){ $("#cErr").textContent="Enter the Prism Central address."; $("#cErr").style.display="block"; return; }
   if(!p.apikey && !p.user && !storedFor(p.server).some(e=>e.kind==="apikey")){ $("#cErr").textContent="Enter a user name and password, or an API key."; $("#cErr").style.display="block"; return; }
-  try{ const {password, apikey, ...keep} = p; localStorage.setItem("ahvtools.conn", JSON.stringify(keep)); }catch(e){}
+  try{ const {password, apikey, ...keep} = p; localStorage.setItem("hcitools.conn", JSON.stringify(keep)); }catch(e){}
   lastParams = p; startCollect(p);
 };
 $("#btnRefresh").onclick = () => { if(lastParams) { openM("#mConnect"); startCollect(lastParams); } else $("#btnConnect").click(); };
@@ -464,22 +464,22 @@ $("#pSave").onclick = () => { const out={}; document.querySelectorAll("[data-pre
 function loadFromText(txt){
   let d=null;
   try{ d=JSON.parse(txt); }catch(e){ const m=txt.match(/const EMBED = (\{[\s\S]*?\});\nconst PAGE/); if(m) d=JSON.parse(m[1].replace(/<\\\//g,"</")); }
-  if(!d||!d.tabs) throw new Error("Not an AHVTools JSON/HTML export");
+  if(!d||!d.tabs) throw new Error("Not an HCITools JSON/HTML export");
   setData(d); toast("Loaded "+d.tabs.length+" tabs");
 }
 $("#fileOpen").onchange = e => { const f=e.target.files[0]; if(!f) return; f.text().then(loadFromText).catch(err=>toast(err.message)); };
 
 // ------------------------------------------------------------------ boot
 if(EMBED){
-  document.body.classList.add("static"); $("#ver").textContent = EMBED.tool ? EMBED.tool.replace("AHVTools ","v") : "";
+  document.body.classList.add("static"); $("#ver").textContent = EMBED.tool ? EMBED.tool.replace("HCITools ","v") : "";
   setData(EMBED);
 } else if(location.protocol.startsWith("http")){
-  const m = location.hash.match(/t=([^&]+)/); S.token = m ? decodeURIComponent(m[1]) : sessionStorage.getItem("ahvtools.token");
-  if(S.token) sessionStorage.setItem("ahvtools.token", S.token);
+  const m = location.hash.match(/t=([^&]+)/); S.token = m ? decodeURIComponent(m[1]) : sessionStorage.getItem("hcitools.token");
+  if(S.token) sessionStorage.setItem("hcitools.token", S.token);
   api("/api/status").then(st => { $("#ver").textContent="v"+st.version; if(st.has_data) return api("/api/data").then(setData); $("#btnConnect").click(); })
     .catch(e => { $("#emptyMsg").textContent = e.message; });
 } else {
-  document.body.classList.add("static"); $("#emptyMsg").textContent = "Open an AHVTools JSON or HTML export.";
+  document.body.classList.add("static"); $("#emptyMsg").textContent = "Open an HCITools JSON or HTML export.";
 }
 </script>
 </body>

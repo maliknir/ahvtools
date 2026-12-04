@@ -8,8 +8,8 @@ import threading
 import pytest
 from openpyxl import load_workbook
 
-from ahvtools.cli import main
-from ahvtools.mock import make_server
+from hcitools.cli import main
+from hcitools.mock import make_server
 
 
 @pytest.fixture(scope="module", params=["v4", "v3", "v2"])
@@ -46,7 +46,7 @@ def test_single_tab_csv_and_dbcolumns(mock, tmp_path):
     rc = main(["-s", server, "-apikey", "demo-key", "-NoVerifySSL", "-c", "ExportvInfo2csv", "-DBColumnNames",
                "-d", str(tmp_path), "-quiet"])
     assert rc == 0
-    text = (tmp_path / "AHVTools_tabvInfo.csv").read_text(encoding="utf-8-sig")
+    text = (tmp_path / "HCITools_tabvInfo.csv").read_text(encoding="utf-8-sig")
     assert text.splitlines()[0].startswith("vm,powerstate")
 
 
@@ -56,9 +56,9 @@ def test_bad_password(mock, tmp_path):
 
 
 def test_encrypted_password_roundtrip():
-    from ahvtools.secret import _encrypt_v1, decrypt, encrypt
+    from hcitools.secret import _encrypt_v1, decrypt, encrypt
 
-    tok = encrypt("s3cret!")  # DPAPI (_AHVPWD2) on Windows, _AHVPWD1 elsewhere
-    assert tok.startswith(("_AHVPWD1:", "_AHVPWD2:")) and decrypt(tok) == "s3cret!"
+    tok = encrypt("s3cret!")  # DPAPI (_HCIPWD2) on Windows, _HCIPWD1 elsewhere
+    assert tok.startswith(("_HCIPWD1:", "_HCIPWD2:")) and decrypt(tok) == "s3cret!"
     legacy = _encrypt_v1("old")  # tokens made by 1.0.0 keep working everywhere
-    assert legacy.startswith("_AHVPWD1:") and decrypt(legacy) == "old"
+    assert legacy.startswith("_HCIPWD1:") and decrypt(legacy) == "old"

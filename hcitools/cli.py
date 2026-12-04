@@ -6,16 +6,16 @@
 Two styles are supported:
 
 1. RVTools-compatible switches, so existing scheduled scripts port with minimal edits:
-     ahvtools -s pc.lab.local -u admin -p _AHVPWD1:... -c ExportAll2xlsx -d C:\\Exports -f inv.xlsx
-     ahvtools -s pc.lab.local -passthroughAuth -c ExportvInfo2csv -d /tmp
+     hcitools -s pc.lab.local -u admin -p _HCIPWD1:... -c ExportAll2xlsx -d C:\\Exports -f inv.xlsx
+     hcitools -s pc.lab.local -passthroughAuth -c ExportvInfo2csv -d /tmp
 
 2. Utility subcommands (equivalents of the helper .exe files shipped with RVTools):
-     ahvtools gui                        (RVTools.exe without arguments)
-     ahvtools merge -input a.xlsx;b.xlsx -output all.xlsx   (RVToolsMergeExcelFiles.exe)
-     ahvtools encrypt                    (RVToolsPasswordEncryption.exe; DPAPI on Windows)
-     ahvtools cred add|list|remove       (OS credential store: Credential Manager / Keychain / Secret Service)
-     ahvtools sendmail ...               (RVToolsSendMail.exe)
-     ahvtools mock                       (demo Prism Central, for trying the tool without a lab)
+     hcitools gui                        (RVTools.exe without arguments)
+     hcitools merge -input a.xlsx;b.xlsx -output all.xlsx   (RVToolsMergeExcelFiles.exe)
+     hcitools encrypt                    (RVToolsPasswordEncryption.exe; DPAPI on Windows)
+     hcitools cred add|list|remove       (OS credential store: Credential Manager / Keychain / Secret Service)
+     hcitools sendmail ...               (RVToolsSendMail.exe)
+     hcitools mock                       (demo Prism Central, for trying the tool without a lab)
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 from . import DISCLAIMER, DISCLAIMER_SHORT, TOOL_NAME, __version__
+from .compat import env
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
@@ -63,7 +64,7 @@ def _say(quiet: bool):
 # ---------------------------------------------------------------- export
 def export_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        prog="ahvtools", add_help=False,
+        prog="hcitools", add_help=False,
         description=f"{TOOL_NAME} {__version__} - RVTools-style inventory export for Nutanix AHV\n\n{DISCLAIMER}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""commands (-c):
@@ -73,21 +74,21 @@ tabs: vInfo vCPU vMemory vDisk vPartition vNetwork vCD vGPU vSnapshot vNGT vCate
       vHost vNIC vSwitch vSubnet vContainer vVolumeGroup vImage vProtection vHealth vSource
 
 credentials (most secure first):
-  ahvtools cred add -s <pc> -u <user>   then run with just -s/-u (OS credential store)
-  ahvtools cred add -s <pc> -apikey     then run with -passthroughAuth
-  -p <token from 'ahvtools encrypt'>    DPAPI-protected on Windows
-  AHVTOOLS_PASSWORD / AHVTOOLS_API_KEY  environment variables
+  hcitools cred add -s <pc> -u <user>   then run with just -s/-u (OS credential store)
+  hcitools cred add -s <pc> -apikey     then run with -passthroughAuth
+  -p <token from 'hcitools encrypt'>    DPAPI-protected on Windows
+  HCITOOLS_PASSWORD / HCITOOLS_API_KEY  environment variables
   -p <plain password>                   discouraged: visible in history / process list
 
-other commands: ahvtools gui | merge | encrypt | cred | sendmail | mock   (ahvtools <command> -h)
-environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""")
+other commands: hcitools gui | merge | encrypt | cred | sendmail | mock   (hcitools <command> -h)
+environment: HCITOOLS_USER, HCITOOLS_PASSWORD, HCITOOLS_API_KEY, HCITOOLS_HOME (AHVTOOLS_* still accepted)""")
     ap.add_argument("-s", dest="server", required=True, help="Prism Central (or Prism Element) FQDN/IP[:port]")
     ap.add_argument("-u", dest="user", help="user name (Prism Viewer role is enough)")
     ap.add_argument("-p", dest="password",
-                    help="token from 'ahvtools encrypt' (or a plain password - discouraged); omit to use the "
-                         "OS credential store / AHVTOOLS_PASSWORD / a prompt")
+                    help="token from 'hcitools encrypt' (or a plain password - discouraged); omit to use the "
+                         "OS credential store / HCITOOLS_PASSWORD / a prompt")
     ap.add_argument("-passthroughAuth", dest="passthrough", action="store_true",
-                    help="authenticate with an API key from AHVTOOLS_API_KEY or the OS credential store")
+                    help="authenticate with an API key from HCITOOLS_API_KEY or the OS credential store")
     ap.add_argument("-apikey", dest="apikey", help="Prism Central service-account API key (X-ntnx-api-key)")
     ap.add_argument("-c", dest="command", default="ExportAll2xlsx", help="export command (default ExportAll2xlsx)")
     ap.add_argument("-d", dest="directory", default=".", help="output directory (default: current)")
@@ -109,7 +110,7 @@ environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""
     ap.add_argument("-PEProxyOnly", dest="peproxyonly", action="store_true",
                     help="reach clusters only through Prism Central's proxy, never directly on their VIP")
     ap.add_argument("-Diagnostics", dest="diag", action="store_true",
-                    help="also write a redacted AHVTools_diagnostics_*.json (API response shapes, no names/IPs) "
+                    help="also write a redacted HCITools_diagnostics_*.json (API response shapes, no names/IPs) "
                          "to attach to bug reports")
     ap.add_argument("-CACert", dest="cacert", help="CA bundle (PEM) that signed the Prism certificate")
     ap.add_argument("-NoVerifySSL", dest="noverify", action="store_true",
@@ -129,25 +130,25 @@ environment: AHVTOOLS_USER, AHVTOOLS_PASSWORD, AHVTOOLS_API_KEY, AHVTOOLS_HOME""
 def resolve_credentials(server, user, password, apikey, passthrough, interactive=True, warn=True):
     """Work out how to authenticate. Order (first match wins):
 
-    API key:  -apikey  >  -passthroughAuth (AHVTOOLS_API_KEY, then OS credential store)
+    API key:  -apikey  >  -passthroughAuth (HCITOOLS_API_KEY, then OS credential store)
               >  stored API key for this server (when no -u given)
-    Password: -p (token or plain)  >  AHVTOOLS_PASSWORD  >  OS credential store  >  interactive prompt
+    Password: -p (token or plain)  >  HCITOOLS_PASSWORD  >  OS credential store  >  interactive prompt
     """
     from .secret import cred_get, decrypt, is_token, users_for
     from .secret import warn as _warn
 
     if apikey and warn:
         _warn("-apikey puts the key in shell history and the process list; prefer "
-              "'ahvtools cred add -s <server> -apikey' and -passthroughAuth")
+              "'hcitools cred add -s <server> -apikey' and -passthroughAuth")
     if passthrough and not apikey:
-        apikey = os.environ.get("AHVTOOLS_API_KEY") or cred_get(server, None, apikey=True)
+        apikey = env("API_KEY") or cred_get(server, None, apikey=True)
         if not apikey:
-            raise ValueError("-passthroughAuth found no API key: set AHVTOOLS_API_KEY or run "
-                             f"'ahvtools cred add -s {server} -apikey'")
+            raise ValueError("-passthroughAuth found no API key: set HCITOOLS_API_KEY or run "
+                             f"'hcitools cred add -s {server} -apikey'")
     if apikey:
         return None, None, apikey
     if not user:
-        user = os.environ.get("AHVTOOLS_USER")
+        user = env("USER")
     if not user:
         stored_key = cred_get(server, None, apikey=True)
         if stored_key:
@@ -156,13 +157,13 @@ def resolve_credentials(server, user, password, apikey, passthrough, interactive
         if len(stored_users) == 1:
             user = stored_users[0]
     if not user:
-        raise ValueError("give -u (password from -p, AHVTOOLS_PASSWORD, the OS credential store or a prompt), "
+        raise ValueError("give -u (password from -p, HCITOOLS_PASSWORD, the OS credential store or a prompt), "
                          "-apikey, or -passthroughAuth")
     if password is not None and not is_token(password) and warn:
         _warn("plain-text -p is visible in shell history and the process list; prefer "
-              f"'ahvtools cred add -s {server} -u {user}' (then omit -p) or an 'ahvtools encrypt' token")
+              f"'hcitools cred add -s {server} -u {user}' (then omit -p) or an 'hcitools encrypt' token")
     if password is None:
-        password = os.environ.get("AHVTOOLS_PASSWORD")
+        password = env("PASSWORD")
     if password is None:
         password = cred_get(server, user)
     if password is None and interactive and sys.stdin.isatty():
@@ -240,7 +241,7 @@ def run_export(args) -> int:
         say(f"Wrote {path.resolve()}")
     if args.diag:
         from .diagnostics import write as write_diag
-        p = write_diag(client, inv, out_dir / default_filename(src, "json").replace("AHVTools_", "AHVTools_diagnostics_"))
+        p = write_diag(client, inv, out_dir / default_filename(src, "json").replace("HCITools_", "HCITools_diagnostics_"))
         say(f"Wrote redacted diagnostics {p.resolve()} - safe to attach to a GitHub issue")
     crit = sum(1 for h in health if h["severity"] == "Critical")
     say(f"vHealth: {len(health)} findings ({crit} critical)")
@@ -251,7 +252,7 @@ def run_export(args) -> int:
 def cmd_merge(argv) -> int:
     from .merge import merge_xlsx
 
-    ap = argparse.ArgumentParser(prog="ahvtools merge", description="Merge xlsx exports (like RVToolsMergeExcelFiles)")
+    ap = argparse.ArgumentParser(prog="hcitools merge", description="Merge xlsx exports (like RVToolsMergeExcelFiles)")
     ap.add_argument("-input", required=True, help="input files separated by ';' (or several -input)", action="append")
     ap.add_argument("-output", required=True)
     ap.add_argument("-NoSourceColumn", action="store_true", help="do not add the 'Source file' column")
@@ -265,18 +266,18 @@ def cmd_encrypt(argv) -> int:
     from .secret import encrypt, warn
 
     ap = argparse.ArgumentParser(
-        prog="ahvtools encrypt",
+        prog="hcitools encrypt",
         description="Encrypt a password for use with -p. Windows: DPAPI, bound to your Windows account. "
-                    "Linux/macOS: obfuscation only - prefer 'ahvtools cred add'.")
+                    "Linux/macOS: obfuscation only - prefer 'hcitools cred add'.")
     ap.add_argument("password", nargs="?", help="password (prompted if omitted - safer)")
     a = ap.parse_args(argv)
     if a.password:
-        warn("passing the password as an argument leaves it in shell history; run 'ahvtools encrypt' "
+        warn("passing the password as an argument leaves it in shell history; run 'hcitools encrypt' "
              "without arguments to be prompted")
     pwd = a.password or getpass.getpass("Password to encrypt: ")
     if os.name != "nt":
         warn("on Linux/macOS this token only keeps the password out of copied scripts; other users on this "
-             "machine could recover it. 'ahvtools cred add' uses the OS keychain instead.")
+             "machine could recover it. 'hcitools cred add' uses the OS keychain instead.")
     print(encrypt(pwd))
     return EXIT_OK
 
@@ -286,11 +287,11 @@ def cmd_cred(argv) -> int:
     from .secret import SecretError, cred_delete, cred_list, cred_set, store_available
 
     ap = argparse.ArgumentParser(
-        prog="ahvtools cred",
+        prog="hcitools cred",
         description="Store Prism passwords / API keys in the OS credential store, so scripts and scheduled "
                     "tasks need only -s and -u (or -passthroughAuth for API keys).",
-        epilog="examples:\n  ahvtools cred add -s pc.lab -u svc_ahvtools\n  ahvtools cred add -s pc.lab -apikey\n"
-               "  ahvtools cred list\n  ahvtools cred remove -s pc.lab -u svc_ahvtools",
+        epilog="examples:\n  hcitools cred add -s pc.lab -u svc_hcitools\n  hcitools cred add -s pc.lab -apikey\n"
+               "  hcitools cred list\n  hcitools cred remove -s pc.lab -u svc_hcitools",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=["add", "list", "remove", "check"])
     ap.add_argument("-s", dest="server")
@@ -342,7 +343,7 @@ def cmd_sendmail(argv) -> int:
     import smtplib
     from email.message import EmailMessage
 
-    ap = argparse.ArgumentParser(prog="ahvtools sendmail", description="Mail export files (like RVToolsSendMail)")
+    ap = argparse.ArgumentParser(prog="hcitools sendmail", description="Mail export files (like RVToolsSendMail)")
     ap.add_argument("-SMTPserver", required=True)
     ap.add_argument("-SMTPport", type=int, default=25)
     ap.add_argument("-SMTPuser")
@@ -365,7 +366,7 @@ def cmd_sendmail(argv) -> int:
             s.starttls()
         if a.SMTPuser:
             from .secret import decrypt
-            s.login(a.SMTPuser, decrypt(a.SMTPpassword or os.environ.get("AHVTOOLS_SMTP_PASSWORD", "")))
+            s.login(a.SMTPuser, decrypt(a.SMTPpassword or env("SMTP_PASSWORD", "")))
         s.send_message(msg)
     print(f"Mail sent to {a.Mailto}")
     return EXIT_OK
@@ -374,7 +375,7 @@ def cmd_sendmail(argv) -> int:
 def cmd_gui(argv) -> int:
     from .gui.server import serve
 
-    ap = argparse.ArgumentParser(prog="ahvtools gui", description="Start the graphical interface (local web UI)")
+    ap = argparse.ArgumentParser(prog="hcitools gui", description="Start the graphical interface (local web UI)")
     ap.add_argument("-port", type=int, default=0, help="port (default: random free port)")
     ap.add_argument("-host", default="127.0.0.1", help="bind address (default 127.0.0.1 = this machine only)")
     ap.add_argument("-AllowRemote", action="store_true",
@@ -389,7 +390,7 @@ def cmd_gui(argv) -> int:
 def cmd_mock(argv) -> int:
     from .mock import run_mock
 
-    ap = argparse.ArgumentParser(prog="ahvtools mock", description="Run a mock Prism Central for demos/tests")
+    ap = argparse.ArgumentParser(prog="hcitools mock", description="Run a mock Prism Central for demos/tests")
     ap.add_argument("-port", type=int, default=9440)
     ap.add_argument("-api", default="v4", choices=["v4", "v3", "v2"], help="which API generation to emulate")
     ap.add_argument("-vms", type=int, default=240)
@@ -401,6 +402,13 @@ def cmd_mock(argv) -> int:
 
 SUBCOMMANDS = {"gui": cmd_gui, "merge": cmd_merge, "encrypt": cmd_encrypt, "cred": cmd_cred, "sendmail": cmd_sendmail,
                "mock": cmd_mock}
+
+
+def main_legacy(argv: list[str] | None = None) -> int:
+    """`ahvtools` command kept for scripts written for AHVTools 1.x."""
+    print("NOTE: AHVTools is now HCITools - the 'ahvtools' command still works, but please switch to 'hcitools'.",
+          file=sys.stderr)
+    return main(argv)
 
 
 def main(argv: list[str] | None = None) -> int:

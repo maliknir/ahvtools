@@ -27,16 +27,16 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: AHVTools-windows-x64.exe
-            binary: dist/AHVTools.exe
+            artifact: HCITools-windows-x64.exe
+            binary: dist/HCITools.exe
             store: required
           - os: ubuntu-22.04
-            artifact: AHVTools-linux-x64
-            binary: dist/AHVTools
+            artifact: HCITools-linux-x64
+            binary: dist/HCITools
             store: optional     # CI runners have no Secret Service
           - os: macos-latest
-            artifact: AHVTools-macos-arm64
-            binary: dist/AHVTools
+            artifact: HCITools-macos-arm64
+            binary: dist/HCITools
             store: required
     runs-on: ${{ matrix.os }}
     # macOS runners are sometimes unavailable; never let that block Windows/Linux releases
@@ -80,12 +80,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cyclonedx-py requirements requirements/runtime.lock --pyproject pyproject.toml \
-            --mc-type application --output-reproducible -o AHVTools-sbom.cdx.json
+            --mc-type application --output-reproducible -o HCITools-sbom.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'Linux'
         with:
-          name: AHVTools-sbom.cdx.json
-          path: AHVTools-sbom.cdx.json
+          name: HCITools-sbom.cdx.json
+          path: HCITools-sbom.cdx.json
           if-no-files-found: error
       - name: Attest build provenance
         id: attest
@@ -119,28 +119,28 @@ jobs:
       - name: Checksums
         run: |
           cd out
-          for f in AHVTools-windows-x64.exe AHVTools-linux-x64; do
+          for f in HCITools-windows-x64.exe HCITools-linux-x64; do
             [ -f "$f" ] || { echo "::error::$f missing - refusing to publish"; exit 1; }
           done
-          [ -f AHVTools-macos-arm64 ] || echo "::warning::macOS build not available in this release"
-          sha256sum AHVTools-* > SHA256SUMS
+          [ -f HCITools-macos-arm64 ] || echo "::warning::macOS build not available in this release"
+          sha256sum HCITools-* > SHA256SUMS
           cat SHA256SUMS
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           # tag push: use that tag; manual run: create the tag on the commit that was built
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: AHVTools ${{ inputs.release_tag || github.ref_name }}
+          name: HCITools ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
           body: |
             > [!IMPORTANT]
             > **Unofficial community tool**: not developed, endorsed or supported by Nutanix; please don't open Nutanix support cases for it.
             > Provided **"as is", without warranty: use at your own risk** (Apache License 2.0, sections 7-8). Exports contain sensitive infrastructure data.
 
-            **Downloads:** `AHVTools-windows-x64.exe`, `AHVTools-linux-x64`, `AHVTools-macos-arm64` (single files, no Python needed).
-            **Verify:** `gh attestation verify <file> --repo ${{ github.repository }}` (offline: add `--bundle <file>.sigstore.json`) · checksums in `SHA256SUMS` · components in `AHVTools-sbom.cdx.json` (CycloneDX).
+            **Downloads:** `HCITools-windows-x64.exe`, `HCITools-linux-x64`, `HCITools-macos-arm64` (single files, no Python needed).
+            **Verify:** `gh attestation verify <file> --repo ${{ github.repository }}` (offline: add `--bundle <file>.sigstore.json`) · checksums in `SHA256SUMS` · components in `HCITools-sbom.cdx.json` (CycloneDX).
             **What's new:** see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
           files: |
-            out/AHVTools-*
+            out/HCITools-*
             out/SHA256SUMS
           fail_on_unmatched_files: true
